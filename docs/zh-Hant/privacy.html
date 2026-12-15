@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>隱私權政策 | OurHours</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <nav aria-label="網站導覽">
+      <a href="index.html">OurHours 首頁</a>
+      <a href="support.html">使用說明與支援</a>
+      <a href="privacy.html">隱私權政策</a>
+      <a href="../privacy.html" lang="ja" hreflang="ja">日本語</a>
+    </nav>
+    <h1>OurHours 隱私權政策</h1>
+    <p>制定日期：2026 年 11 月 21 日　原文最後修訂：2026 年 12 月 15 日</p>
+  </header>
+  <main>
+    <section>
+      <h2>1. 基本原則</h2>
+      <p>OurHours（以下稱「本 App」）以保護隱私為優先，讓伴侶能安心記錄和分享一起度過的時間與回憶。開發者不會透過自營伺服器收集或檢視使用者的紀錄、照片或位置資訊。</p>
+    </section>
+    <section>
+      <h2>2. 處理的資料與用途</h2>
+      <ul>
+        <li><strong>藍牙近距離紀錄（日期、時間及持續時間）</strong>：用來自動記錄並統計你和已配對裝置相距較近的時段。</li>
+        <li><strong>停留位置紀錄（可自行選擇，預設開啟，可在設定中關閉）</strong>：為減少藍牙在背景運作時漏記的情形，僅在配對雙方之間比對大致的停留紀錄，以補足相處時間。本 App 不會即時分享你的位置，也不會在地圖上顯示這些停留紀錄。停留座標最多保留最近 14 天，逾期自動刪除。</li>
+        <li><strong>自行輸入的紀錄、行程、回憶與造型設定</strong>：儲存手動新增或修改的時間紀錄、每日筆記、紀念日、生日、旅行與約會行程（包括想做的事與要帶的物品），以及泡泡造型設定，供行事曆和首頁顯示，並在配對雙方之間同步。</li>
+        <li><strong>週期紀錄（選用）</strong>：開始與結束日期、週期長度、身體狀態的變化等資訊會儲存在裝置上，用於估算日期、顯示行程提示和提供通知。只有在你選擇與另一半分享後，才會加密並透過 iCloud 同步給配對的對方。可隨時在設定中停止分享，變更會在同步後反映到對方的裝置。</li>
+        <li><strong>照片、影片和地點標籤</strong>：使用你主動加入的照片、影片、拍攝地點與地點標籤，在相簿與回憶地圖中顯示，並與另一半安全分享。</li>
+      </ul>
+    </section>
+    <section>
+      <h2>3. 端對端加密與儲存位置</h2>
+      <p>配對時，雙方會透過 QR Code 或邀請連結交換 256 位元的共用金鑰。本 App 使用 Apple CryptoKit（AES-GCM 與 HKDF），先在裝置上將紀錄、行程、照片及影片加密，再進行同步。</p>
+      <p>同步資料透過使用者本人的 Apple iCloud 私人資料庫（以 CKShare 建立的配對專用共享區域），以及供離線配對後銜接同步的加密初始化區域傳輸。解密金鑰只儲存在配對雙方裝置的鑰匙圈中，因此開發者或第三方無法解密或檢視紀錄內容、照片或位置資料。</p>
+    </section>
+    <section>
+      <h2>4. 第三方、廣告及分析工具</h2>
+      <p>本 App 不含廣告 SDK、追蹤 SDK 或行為分析工具，不會出售、分享或提供使用者資料給第三方，也不會進行跨 App 追蹤。</p>
+    </section>
+    <section>
+      <h2>5. 刪除與管理資料</h2>
+      <p>在 App 的「設定」中解除配對後，驗證及同步會立即停止，並會刪除 iCloud 中的共享區域或共享紀錄。</p>
+      <p>你可以在 App 中個別刪除加入的照片、影片、地點標籤和行程。裝置上的歷史紀錄可透過「設定」或刪除 App 來移除。</p>
+    </section>
+    <section>
+      <h2>6. 聯絡我們</h2>
+      <p>如對本政策或資料處理方式有任何問題或建議，歡迎來信至 <a href="mailto:inazumimakoto@gmail.com">inazumimakoto@gmail.com</a>，或透過 <a href="https://github.com/Inazumimakoto/OurHours/issues">GitHub Issues</a> 回報問題。請勿在公開留言中附上配對碼或私人資料。</p>
+    </section>
+  </main>
+  <footer>© 2026 OurHours · <a href="mailto:inazumimakoto@gmail.com">inazumimakoto@gmail.com</a></footer>
+</body>
+</html>
