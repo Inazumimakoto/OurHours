@@ -335,4 +335,319 @@ struct DayMemoryTests {
         #expect(pins.first?.title == "ブルーボトルコーヒー渋谷")
         #expect(pins.first?.photoIDs == [addedIDs[0]])
     }
+
+    @Test func photoTagsNormalizeDecodePersistAndMerge() throws {
+        let normalized = DayPhotoAttachment.normalizedTags([
+            "  #ご飯 ",
+            "＃自炊",
+            "ご飯",
+            "   ",
+            "cafe",
+            "Cafe",
+            "123456789012345678901234567890"
+        ])
+        #expect(normalized == [
+            "ご飯",
+            "自炊",
+            "cafe",
+            "123456789012345678901234"
+        ])
+
+        let legacyPhotoJSON = """
+        {
+          "id": "\(UUID().uuidString)",
+          "dayKey": "2026-11-26",
+          "createdAt": 0,
+          "updatedAt": 0
+        }
+        """
+        let decodedLegacy = try JSONDecoder().decode(DayPhotoAttachment.self, from: Data(legacyPhotoJSON.utf8))
+        #expect(decodedLegacy.tags.isEmpty)
+
+        let dirA = URL.temporaryDirectory.appendingPathComponent("PhotoTagsA-\(UUID().uuidString)")
+        let dirB = URL.temporaryDirectory.appendingPathComponent("PhotoTagsB-\(UUID().uuidString)")
+        defer {
+            try? FileManager.default.removeItem(at: dirA)
+            try? FileManager.default.removeItem(at: dirB)
+        }
+        let pairID = UUID()
+        let planID = UUID()
+        let storeA = JournalStore(directory: dirA)
+        let storeB = JournalStore(directory: dirB)
+
+        let t0 = Date(timeIntervalSince1970: 1_795_000_000)
+        let photo = DayPhotoAttachment(
+            pairID: pairID,
+            dayKey: "2026-11-26",
+            authorRole: .partnerA,
+            tags: ["#ご飯", "カフェ"],
+            createdAt: t0,
+            updatedAt: t0
+        )
+        _ = try storeA.addDayPhoto(photo)
+        _ = try storeB.addDayPhoto(photo)
+
+        _ = try storeA.updateDayPhotoTags(id: photo.id, tags: ["  自炊 ", "#ご飯", "おうち"])
+        let afterLoc = try storeA.updateDayPhotoLocation(
+            id: photo.id,
+            coordinate: GeoCoordinate(latitude: 35.68, longitude: 139.76),
+            locationName: "おうちレストラン"
+        )
+        let afterPlan = try storeA.updateDayPhotoPlanAssignment(
+            id: photo.id,
+            planID: planID,
+            excludedPlanIDs: []
+        )
+        let storedPhoto = try #require(afterPlan.dayPhotos.first(where: { $0.id == photo.id }))
+        #expect(afterLoc.dayPhotos.first?.tags == ["自炊", "ご飯", "おうち"])
+        #expect(storedPhoto.tags == ["自炊", "ご飯", "おうち"])
+        #expect(storedPhoto.planID == planID)
+        #expect(storedPhoto.locationName == "おうちレストラン")
+
+        let merged = JournalMerger.merge(local: try storeA.load(), remote: try storeB.load())
+        #expect(merged.dayPhotos.first(where: { $0.id == photo.id })?.tags == ["自炊", "ご飯", "おうち"])
+
+        let equalTimeRich = DayPhotoAttachment(
+            id: photo.id,
+            pairID: pairID,
+            dayKey: "2026-11-26",
+            tags: ["旅行", "温泉"],
+            createdAt: t0,
+            updatedAt: t0
+        )
+        let equalTimeEmpty = DayPhotoAttachment(
+            id: photo.id,
+            pairID: pairID,
+            dayKey: "2026-11-26",
+            tags: [],
+            createdAt: t0,
+            updatedAt: t0
+        )
+        let tieMerged = JournalMerger.merge(
+            local: JournalSnapshot(dayPhotos: [equalTimeEmpty]),
+            remote: JournalSnapshot(dayPhotos: [equalTimeRich])
+        )
+        #expect(tieMerged.dayPhotos.first?.tags == ["旅行", "温泉"])
+    }
+
+    @Test func concurrentPhotoLocationPlanAndTagEditsMergeIndependentlyAndCommutatively() throws {
+        let dirA = URL.temporaryDirectory.appendingPathComponent("PhotoFieldMergeA-\(UUID().uuidString)")
+        let dirB = URL.temporaryDirectory.appendingPathComponent("PhotoFieldMergeB-\(UUID().uuidString)")
+        defer {
+            try? FileManager.default.removeItem(at: dirA)
+            try? FileManager.default.removeItem(at: dirB)
+        }
+
+        let storeA = JournalStore(directory: dirA)
+        let storeB = JournalStore(directory: dirB)
+        let pairID = UUID()
+        let planID = UUID()
+        let coord = GeoCoordinate(latitude: 35.6580, longitude: 139.7016)
+
+        let basePhoto = DayPhotoAttachment(
+            pairID: pairID,
+            dayKey: "2026-11-26",
+            authorRole: .partnerA,
+            tags: ["旅行"]
+        )
+        let seeded = try storeA.addDayPhoto(basePhoto)
+        _ = try storeB.mergeRemote(seeded)
+
+        // Partner A sets location and adds "温泉" tag
+        _ = try storeA.updateDayPhotoLocation(
+            id: basePhoto.id,
+            coordinate: coord,
+            locationName: "箱根湯本",
+            placeTagID: nil
+        )
+        _ = try storeA.updateDayPhotoTags(id: basePhoto.id, tags: ["旅行", "温泉"])
+
+        // Partner B assigns plan and adds "グルメ" tag
+        _ = try storeB.updateDayPhotoPlanAssignment(id: basePhoto.id, planID: planID, excludedPlanIDs: [])
+        _ = try storeB.updateDayPhotoTags(id: basePhoto.id, tags: ["旅行", "グルメ"])
+
+        let snapA = try storeA.load()
+        let snapB = try storeB.load()
+        let mergedAB = JournalMerger.merge(local: snapA, remote: snapB)
+        let mergedBA = JournalMerger.merge(local: snapB, remote: snapA)
+        #expect(mergedAB == mergedBA)
+
+        let mergedPhoto = try #require(mergedAB.dayPhotos.first)
+        #expect(mergedPhoto.locationName == "箱根湯本")
+        #expect(mergedPhoto.coordinate == coord)
+        #expect(mergedPhoto.planID == planID)
+        #expect(Set(mergedPhoto.tags) == Set(["旅行", "温泉", "グルメ"]))
+    }
+}
+
+extension DayMemoryTests {
+    @Test func fingerprintSurvivesBatchReloadLegacyMergeAndLocationEdit() throws {
+        let url = URL.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: url) }
+        let store = JournalStore(directory: url)
+        let first = DayPhotoAttachment(dayKey: "2026-12-07", contentFingerprint: "abc")
+        let second = DayPhotoAttachment(dayKey: "2026-12-07", contentFingerprint: "def")
+        let batch = try store.addDayPhotos([first, second])
+        #expect(try store.load() == batch)
+        #expect(batch.dayPhotos.map(\.contentFingerprint) == ["abc", "def"])
+        var fields = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(first)) as? [String: Any])
+        fields.removeValue(forKey: "contentFingerprint")
+        fields.removeValue(forKey: "linkedDayKeys")
+        let legacy = try JSONDecoder().decode(DayPhotoAttachment.self, from: JSONSerialization.data(withJSONObject: fields))
+        #expect(legacy.contentFingerprint == nil)
+        var remote = JournalSnapshot()
+        remote.dayPhotos = [legacy]
+        for result in [JournalMerger.merge(local: batch, remote: remote), JournalMerger.merge(local: remote, remote: batch)] {
+            #expect(result.dayPhotos.first { $0.id == first.id }?.contentFingerprint == "abc")
+        }
+        let updated = try store.updateDayPhotoLocation(id: first.id, coordinate: nil, locationName: "京都")
+        #expect(updated.dayPhotos.first?.contentFingerprint == "abc")
+    }
+}
+
+extension DayMemoryTests {
+    @Test func geocodingPreservesConcurrentEditsAndDeletions() throws {
+        let directory = URL.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = JournalStore(directory: directory)
+        let point = GeoCoordinate(latitude: 35, longitude: 135)
+        let photos = (0..<4).map { _ in DayPhotoAttachment(dayKey: "2026-12-07", coordinate: point) }
+        let pending = Dictionary(uniqueKeysWithValues: photos.map { ($0.id, point) })
+        try store.addDayPhotos(photos)
+        try store.updateDayPhotoLocation(id: photos[0].id, coordinate: point, locationName: "自宅")
+        try store.deleteDayPhoto(id: photos[1].id)
+        try store.updateDayPhotoLocation(id: photos[2].id, coordinate: GeoCoordinate(latitude: 36, longitude: 136), locationName: nil)
+        let filled = try store.fillMissingPhotoLocations(pending, name: "京都")
+        #expect(filled.dayPhotos.map(\.locationName) == ["自宅", nil, "京都"])
+        #expect(filled.deletedDayPhotos[photos[1].id] != nil)
+    }
+}
+
+extension DayMemoryTests {
+    @Test func concurrentRemovalsFromOverlappingAutomaticAlbumsSurviveSync() throws {
+        let day = "2026-12-07"
+        let a = PairPlanEvent(title: "A", startDayKey: day, endDayKey: day)
+        let b = PairPlanEvent(title: "B", startDayKey: day, endDayKey: day)
+        let photo = DayPhotoAttachment(dayKey: day)
+        let directory = URL.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        func remove(_ plan: PairPlanEvent) throws -> JournalSnapshot {
+            let store = JournalStore(directory: directory.appendingPathComponent(plan.id.uuidString))
+            #expect(PairPlanAlbumResolver.mediaAttachments(for: plan, in: [photo], pairID: nil).count == 1)
+            try store.addDayPhoto(photo)
+            return try store.setDayPhotoPlanLinked(id: photo.id, planID: plan.id, linked: false)
+        }
+        let left = try remove(a)
+        let right = try remove(b)
+        let merged = JournalMerger.merge(local: left, remote: right)
+        #expect(merged == JournalMerger.merge(local: right, remote: left))
+        let mergedPhoto = try #require(merged.dayPhotos.first)
+        #expect(Set(mergedPhoto.excludedPlanIDs) == [a.id, b.id])
+        for plan in [a, b] {
+            #expect(mergedPhoto.removedLinkedPlans[plan.id] != nil)
+            #expect(PairPlanAlbumResolver.mediaAttachments(for: plan, in: merged.dayPhotos, pairID: nil).isEmpty)
+        }
+        var relinked = try #require(merged.dayPhotos.first)
+        relinked.setPlanLinked(a.id, linked: true)
+        var newer = merged
+        newer.dayPhotos = [relinked]
+        let synced = JournalMerger.merge(local: newer, remote: merged)
+        #expect(PairPlanAlbumResolver.mediaAttachments(for: a, in: synced.dayPhotos, pairID: nil).count == 1)
+        #expect(PairPlanAlbumResolver.mediaAttachments(for: b, in: synced.dayPhotos, pairID: nil).isEmpty)
+    }
+
+    @Test func reusedAttachmentKeepsAlbumsAndMapPinsAcrossMerge() throws {
+        let directory = URL.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = JournalStore(directory: directory)
+        let day = "2026-12-07"
+        let secondDay = "2026-12-09"
+        let a = PairPlanEvent(title: "A", startDayKey: day, endDayKey: day)
+        let b = PairPlanEvent(title: "B", startDayKey: secondDay, endDayKey: secondDay)
+        let placeA = DayPlaceTag(dayKey: day, name: "A", coordinate: .init(latitude: 35, longitude: 139))
+        let placeB = DayPlaceTag(dayKey: secondDay, name: "B", coordinate: .init(latitude: 36, longitude: 140))
+        try store.addDayPlaceTag(placeA)
+        try store.addDayPlaceTag(placeB)
+        let original = DayPhotoAttachment(dayKey: day, placeTagID: placeA.id, coordinate: placeA.coordinate,
+                                          locationName: placeA.name, planID: a.id)
+        let before = try store.addDayPhoto(original)
+        var reused = try #require(before.dayPhotos.first)
+        reused.setDayLinked(secondDay, linked: true)
+        reused.setPlanLinked(b.id, linked: true)
+        reused.setPlaceTagLinked(placeB.id, linked: true)
+        _ = try store.addDayPhoto(reused)
+        let after = try store.load()
+        let merged = JournalMerger.merge(local: before, remote: after)
+        #expect(merged == JournalMerger.merge(local: after, remote: before))
+        let item = try #require(merged.dayPhotos.first)
+        #expect(item.coordinate == placeA.coordinate)
+        #expect(item.locationName == placeA.name)
+        for plan in [a, b] {
+            #expect(PairPlanAlbumResolver.mediaAttachments(for: plan, in: merged.dayPhotos, pairID: nil).map(\.id) == [original.id])
+        }
+        let pins = MemoryMapPinBuilder.buildPins(from: merged, pairID: nil)
+        #expect(pins.count == 2)
+        for tag in [placeA, placeB] {
+            #expect(pins.first { $0.placeTagIDs.contains(tag.id) }?.photoIDs == [original.id])
+        }
+
+        var detached = item
+        detached.setDayLinked(secondDay, linked: false)
+        detached.setPlanLinked(b.id, linked: false)
+        detached.setPlaceTagLinked(placeB.id, linked: false)
+        let removed = try store.addDayPhoto(detached)
+        for result in [JournalMerger.merge(local: after, remote: removed), JournalMerger.merge(local: removed, remote: after)] {
+            let remaining = try #require(result.dayPhotos.first)
+            #expect(remaining.visibleDayKeys == [day])
+            #expect(remaining.planID == a.id && remaining.linkedPlanIDs.isEmpty)
+            #expect(remaining.allPlaceTagIDs == [placeA.id])
+        }
+        detached.setDayLinked(day, linked: false)
+        detached.setDayLinked(secondDay, linked: true)
+        let relinked = try store.addDayPhoto(detached)
+        #expect(JournalMerger.merge(local: removed, remote: relinked).dayPhotos.first?.visibleDayKeys == [secondDay])
+    }
+
+    @Test func conflictingFingerprintsConvergeRegardlessOfInputOrder() {
+        let id = UUID()
+        let time = Date()
+        var left = JournalSnapshot()
+        var right = JournalSnapshot()
+        left.dayPhotos = [.init(id: id, dayKey: "2026-12-07", contentFingerprint: "bbb", createdAt: time, updatedAt: time)]
+        right.dayPhotos = [.init(id: id, dayKey: "2026-12-07", contentFingerprint: "aaa", createdAt: time, updatedAt: time)]
+        let forward = JournalMerger.merge(local: left, remote: right)
+        #expect(forward == JournalMerger.merge(local: right, remote: left))
+        #expect(forward.dayPhotos.first?.contentFingerprint == "aaa")
+    }
+
+    @Test func unlinkingExplicitPlanDoesNotAutoJoinOverlappingPlan() throws {
+        let day = "2026-12-07"
+        let planA = PairPlanEvent(title: "Plan A", startDayKey: day, endDayKey: day)
+        let planB = PairPlanEvent(title: "Plan B", startDayKey: day, endDayKey: day)
+        let photo = DayPhotoAttachment(dayKey: day, planID: planA.id)
+
+        #expect(PairPlanAlbumResolver.mediaAttachments(for: planA, in: [photo], pairID: nil).map(\.id) == [photo.id])
+        #expect(PairPlanAlbumResolver.mediaAttachments(for: planB, in: [photo], pairID: nil).isEmpty)
+
+        let directory = URL.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = JournalStore(directory: directory)
+        let initial = try store.addDayPhoto(photo)
+        let unlinked = try store.setDayPhotoPlanLinked(id: photo.id, planID: planA.id, linked: false)
+
+        for snapshot in [
+            unlinked,
+            JournalMerger.merge(local: initial, remote: unlinked),
+            JournalMerger.merge(local: unlinked, remote: initial)
+        ] {
+            #expect(PairPlanAlbumResolver.mediaAttachments(for: planA, in: snapshot.dayPhotos, pairID: nil).isEmpty)
+            #expect(PairPlanAlbumResolver.mediaAttachments(for: planB, in: snapshot.dayPhotos, pairID: nil).isEmpty)
+            let item = try #require(snapshot.dayPhotos.first)
+            #expect(PairPlanAlbumResolver.effectivePlan(for: item, among: [planA, planB]) == nil)
+        }
+
+        let relinkedA = try store.setDayPhotoPlanLinked(id: photo.id, planID: planA.id, linked: true)
+        #expect(PairPlanAlbumResolver.mediaAttachments(for: planA, in: relinkedA.dayPhotos, pairID: nil).map(\.id) == [photo.id])
+        #expect(PairPlanAlbumResolver.mediaAttachments(for: planB, in: relinkedA.dayPhotos, pairID: nil).isEmpty)
+    }
 }

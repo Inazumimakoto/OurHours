@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 import Testing
 @testable import OurHoursCore
@@ -11,6 +12,55 @@ struct PairSpaceCryptoTests {
             pairID: config.pairID, keyEpoch: config.keyEpoch, shareURL: url,
             zoneName: PairSpaceCrypto.zoneName(for: config), updatedAt: Date(timeIntervalSince1970: 123456.5)
         )
+    }
+
+    @Test func thumbnailIsolationAndLegacyAssetRoundTrip() throws {
+        let id = UUID(), data = Data("JPEG".utf8)
+        let full = try PairSpaceCrypto.encryptAssetData(data, kind: .dayPhoto, assetID: id, using: config)
+        let thumb = try PairSpaceCrypto.encryptThumbnailData(data, kind: .dayPhoto, assetID: id, using: config)
+        #expect(try PairSpaceCrypto.decryptAssetData(full, kind: .dayPhoto, assetID: id, using: config) == data)
+        #expect(try PairSpaceCrypto.decryptThumbnailData(thumb, kind: .dayPhoto, assetID: id, using: config) == data)
+        #expect(throws: PairSpaceCryptoError.decryptionFailed) {
+            try PairSpaceCrypto.decryptThumbnailData(full, kind: .dayPhoto, assetID: id, using: config)
+        }
+        for (kind, key) in [(PairAssetKind.dayPhoto, UUID()), (.dayVideo, id)] {
+            #expect(throws: PairSpaceCryptoError.decryptionFailed) {
+                try PairSpaceCrypto.decryptThumbnailData(thumb, kind: kind, assetID: key, using: config)
+            }
+        }
+        #expect(throws: PairSpaceCryptoError.decryptionFailed) {
+            try PairSpaceCrypto.decryptAssetData(thumb, kind: .dayPhoto, assetID: id, using: config)
+        }
+    }
+
+    @Test func legacyV1AssetCiphertextVectorRemainsDecryptable() throws {
+        let pairID = try #require(UUID(uuidString: "11111111-2222-3333-4444-555555555555"))
+        let assetID = try #require(UUID(uuidString: "AAAAAAAA-BBBB-CCCC-DDDD-EEEEEEEEEEEE"))
+        let secret = Data(0..<32)
+        let fixedConfig = PairConfiguration(pairID: pairID, sharedSecret: secret, localRole: .partnerA, keyEpoch: 1)
+        let plaintext = Data("legacy-v1-photo-payload".utf8)
+
+        let pairBytes = withUnsafeBytes(of: pairID.uuid) { Data($0) }
+        let epochBytes = withUnsafeBytes(of: UInt32(1).bigEndian) { Data($0) }
+        let legacyKey = HKDF<SHA256>.deriveKey(
+            inputKeyMaterial: SymmetricKey(data: secret),
+            salt: pairBytes + epochBytes,
+            info: Data("OurHoursPairAssetV1".utf8),
+            outputByteCount: 32
+        )
+        let nonce = try AES.GCM.Nonce(data: Data(repeating: 0x42, count: 12))
+        let legacyAAD = Data("dayPhoto:\(assetID.uuidString)".utf8)
+        let sealed = try AES.GCM.seal(Data([0x01]) + plaintext, using: legacyKey, nonce: nonce, authenticating: legacyAAD)
+        let combined = try #require(sealed.combined)
+
+        let current = try PairSpaceCrypto.encryptAssetData(plaintext, kind: .dayPhoto, assetID: assetID, using: fixedConfig)
+        let box = try AES.GCM.SealedBox(combined: current)
+        let framed = try AES.GCM.open(box, using: legacyKey, authenticating: legacyAAD)
+        #expect(framed == Data([0x01]) + plaintext)
+        #expect(try PairSpaceCrypto.decryptAssetData(combined, kind: .dayPhoto, assetID: assetID, using: fixedConfig) == plaintext)
+        #expect(throws: PairSpaceCryptoError.decryptionFailed) {
+            try PairSpaceCrypto.decryptThumbnailData(combined, kind: .dayPhoto, assetID: assetID, using: fixedConfig)
+        }
     }
 
     @Test func recordAndSubscriptionNames() {

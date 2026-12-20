@@ -119,6 +119,8 @@
 
 ## 5. CloudKit共有・セットアップ・機種変更・解除
 
+**本番配信前の作業**：CloudKit Dashboard で `PairEncryptedAsset.thumbnail` を任意の `Bytes` 型として追加し、Production へデプロイする。写真と動画ポスターの既存レコードに長辺384px以下、暗号化後48KiB以下のJPEGを同梱する。本体の `asset` は従来どおり Asset 型。旧レコードは本体を取得し、MP4は再生・書き出し時のみ取得する。
+
 ### 5.1 QRセットアップとCloudKit共有
 - 別々の有効なiCloudアカウントを前提とする。
 - iOS 18以降の **1回限りの招待URL（`oneTimeURLParticipant`）** を使い、相手の電話番号やメールアドレスを事前入力せずにQRコードで招待する。

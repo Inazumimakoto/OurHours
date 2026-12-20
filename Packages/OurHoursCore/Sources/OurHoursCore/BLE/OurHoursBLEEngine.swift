@@ -74,6 +74,7 @@ public final class OurHoursBLEEngine: NSObject, @unchecked Sendable {
         }
 
         let peripheral: CBPeripheral
+        let usedAutoReconnect: Bool
         var path: ConnectionPath
         var phase = Phase.connecting
         var phaseChangedAt = Date()
@@ -87,9 +88,10 @@ public final class OurHoursBLEEngine: NSObject, @unchecked Sendable {
         var authStartedAt: Date?
         var invalidHandleRetried = false
 
-        init(_ peripheral: CBPeripheral, path: ConnectionPath) {
+        init(_ peripheral: CBPeripheral, path: ConnectionPath, usedAutoReconnect: Bool = true) {
             self.peripheral = peripheral
             self.path = path
+            self.usedAutoReconnect = usedAutoReconnect
         }
     }
 
@@ -100,7 +102,9 @@ public final class OurHoursBLEEngine: NSObject, @unchecked Sendable {
         var pending: Data?
         var pendingCompletesAuth = false
         var path: ConnectionPath
-        var authStartedAt: Date?
+        let authStartedAt: Date
+
+        var isAuthenticating: Bool { handshake != nil || pendingCompletesAuth }
     }
 
     private let queue = DispatchQueue(label: "io.github.inazumimakoto.OurHours.ble")
@@ -125,6 +129,16 @@ public final class OurHoursBLEEngine: NSObject, @unchecked Sendable {
     private var lastErrorMessage: String?
     private var centralPeers: [UUID: CentralPeer] = [:]
     private var cooldowns: [UUID: Date] = [:]
+    private var consecutiveFailureCount: [UUID: Int] = [:]
+    private var resubscribeNeededPeers: Set<UUID> = []
+    private var lastLoggedAuthByLink: [ActiveLinkKey: Date] = [:]
+    private var peripheralConsecutiveFailureCount: [UUID: Int] = [:]
+    private var peripheralFailureCooldowns: [UUID: Date] = [:]
+    private var peripheralLastAuthAt: [UUID: Date] = [:]
+    private var peripheralReauthBurstReferenceAt: [UUID: Date] = [:]
+    private var peripheralActiveReauthCount: [UUID: Int] = [:]
+    private var peripheralReauthLoggedCooldowns: Set<UUID> = []
+    private var lastBackgroundWakeAt: Date?
     private var peripheralPeers: [UUID: PeripheralPeer] = [:]
     private var service: CBMutableService?
     private var authCharacteristic: CBMutableCharacteristic?
@@ -143,7 +157,6 @@ public final class OurHoursBLEEngine: NSObject, @unchecked Sendable {
     private var needsProtectedSessionsReload = false
     #if os(iOS)
     private var launchGraceBackgroundTask: BLEBackgroundTask?
-    private var cooldownBackgroundTasks: [UUID: BLEBackgroundTask] = [:]
     #endif
     private var heartbeatTimer: DispatchSourceTimer?
     private static let eventLimit = 200
@@ -169,8 +182,6 @@ public final class OurHoursBLEEngine: NSObject, @unchecked Sendable {
             #if os(iOS)
             launchGraceBackgroundTask?.end()
             launchGraceBackgroundTask = nil
-            for task in cooldownBackgroundTasks.values { task.end() }
-            cooldownBackgroundTasks.removeAll()
             #endif
             for continuation in continuations.values { continuation.finish() }
         }
@@ -407,6 +418,7 @@ public final class OurHoursBLEEngine: NSObject, @unchecked Sendable {
             do {
                 try logStore.clearLogs()
                 tearDownLinks()
+                clearAllCooldowns()
                 launchReconciled = false
                 launchGraceActive = false
                 launchGraceToken &+= 1
@@ -438,7 +450,7 @@ public final class OurHoursBLEEngine: NSObject, @unchecked Sendable {
             refreshOnActivation(
                 kind: "backgroundWake",
                 message: "Refreshed BLE connections from background wake.",
-                source: "backgroundWake",
+                source: source,
                 extraMetadata: ["source": source]
             )
         }
@@ -448,42 +460,53 @@ public final class OurHoursBLEEngine: NSObject, @unchecked Sendable {
         kind: String, message: String, source: String, extraMetadata: [String: String]
     ) {
         let now = Date()
-        if coordinator.recordActiveHeartbeat(at: now, minimumInterval: 30) != nil {
+        let isForegroundCheck = source == "foregroundCheck" && kind == "foregroundRefresh"
+        if !isForegroundCheck {
+            if source != "launchLocation", let lastBackgroundWakeAt,
+               now.timeIntervalSince(lastBackgroundWakeAt) < BLEConstants.backgroundWakeMinimumIntervalSeconds {
+                return
+            }
+            lastBackgroundWakeAt = now
+        }
+        if isForegroundCheck, coordinator.recordActiveHeartbeat(at: now, minimumInterval: 30) != nil {
             persistSessions()
             publish()
         }
-        peripheralRetryAttempt = 0
-        var recoveredSomething = purgeExpiredCooldowns(now: now)
-        let isForegroundCheck = (source == "foregroundCheck")
+        let recoveredCentralCooldown = purgeExpiredCooldowns(now: now)
+        var recoveredSomething = recoveredCentralCooldown
+        if purgeExpiredPeripheralCooldowns(now: now) { recoveredSomething = true }
+
+        // Forgive prior failures on foreground entry before recording newly observed timeouts.
+        if isForegroundCheck, !cooldowns.isEmpty || !peripheralFailureCooldowns.isEmpty
+            || !consecutiveFailureCount.isEmpty || !peripheralConsecutiveFailureCount.isEmpty
+            || !peripheralActiveReauthCount.isEmpty || !resubscribeNeededPeers.isEmpty {
+            clearAllCooldowns()
+            recoveredSomething = true
+        }
 
         for peer in Array(centralPeers.values)
         where peer.phase == .authenticating {
-            if let started = peer.authStartedAt,
-               now.timeIntervalSince(started) >= BLEConstants.authTimeoutSeconds {
-                cancel(peer)
-                recordError(
-                    .auth, "centralAuthFailed", AuthError.expired,
-                    metadata: ["peerID": peer.peripheral.identifier.uuidString, "source": source]
-                )
+            if Self.expireAuthIfNeeded(startedAt: peer.authStartedAt, now: now, fail: {
+                failCentralAuth(peer, error: $0)
+            }) {
                 recoveredSomething = true
             }
         }
 
-        for (id, peer) in Array(peripheralPeers) where peer.handshake != nil {
-            if let started = peer.authStartedAt,
-               now.timeIntervalSince(started) >= BLEConstants.authTimeoutSeconds {
-                failPeripheralAuth(id, error: AuthError.expired)
+        for (id, peer) in Array(peripheralPeers) where peer.isAuthenticating {
+            if Self.expireAuthIfNeeded(startedAt: peer.authStartedAt, now: now, fail: {
+                failPeripheralAuth(id, error: $0, now: now)
+            }) {
                 recoveredSomething = true
             }
         }
 
-        if isForegroundCheck {
-            if !cooldowns.isEmpty {
-                clearAllCooldowns()
-                recoveredSomething = true
+        if !isForegroundCheck, !coordinator.activeLinks.isEmpty {
+            if recoveredSomething {
+                reconcileLaunchIfReady()
+                publish()
             }
-        } else if let knownID = lastAuthenticatedPeripheralID, clearCooldown(for: knownID) {
-            recoveredSomething = true
+            return
         }
 
         if coordinator.activeLinks.isEmpty {
@@ -519,8 +542,24 @@ public final class OurHoursBLEEngine: NSObject, @unchecked Sendable {
         }
 
         if canRecord && coordinator.activeLinks.isEmpty {
-            if centralManager?.isScanning == true { centralManager?.stopScan() }
-            refreshRadios()
+            if isForegroundCheck {
+                if centralManager?.isScanning == true { centralManager?.stopScan() }
+                peripheralRetryAttempt = 0
+                refreshRadios()
+            } else {
+                let managersNotStarted = centralManager == nil || peripheralManager == nil
+                let centralNeedsStart = centralManager?.state == .poweredOn && scanningOverrideEnabled
+                    && centralManager?.isScanning != true
+                let peripheralNeedsStart = peripheralManager?.state == .poweredOn && advertisingOverrideEnabled
+                    && (!servicePublished || (!advertisingStarting && peripheralManager?.isAdvertising != true))
+                if recoveredSomething || centralNeedsStart || peripheralNeedsStart {
+                    if recoveredCentralCooldown, centralManager?.isScanning == true { centralManager?.stopScan() }
+                    peripheralRetryAttempt = 0
+                    refreshRadios()
+                } else if !managersNotStarted {
+                    return
+                }
+            }
             var metadata = extraMetadata
             metadata["recovered"] = String(recoveredSomething)
             record(.lifecycle, kind, message, metadata: metadata)
@@ -544,7 +583,7 @@ public final class OurHoursBLEEngine: NSObject, @unchecked Sendable {
         onQueue { logStore.exportEventsCSVData() }
     }
 
-    private func onQueue<T>(_ operation: () -> T) -> T {
+    func onQueue<T>(_ operation: () -> T) -> T {
         if DispatchQueue.getSpecific(key: queueKey) == true { return operation() }
         return queue.sync(execute: operation)
     }
@@ -665,22 +704,45 @@ public final class OurHoursBLEEngine: NSObject, @unchecked Sendable {
         updateHeartbeatTimer()
     }
 
-    private func authenticated(_ link: ActiveLinkKey, path: ConnectionPath) {
+    func authenticated(_ link: ActiveLinkKey, path: ConnectionPath, now: Date = Date()) {
         guard let pairID = pairConfiguration?.pairID, canRecord else { return }
         if !launchReconciled, path == .restoredConnection || launchGraceActive {
             finishLaunch(restoredLink: link)
         } else {
             reconcileLaunchIfReady()
         }
-        let now = Date()
+        let wasAlreadyActive = coordinator.activeLinks.contains(link)
+        consecutiveFailureCount[link.peerID] = nil
+        resubscribeNeededPeers.remove(link.peerID)
+        _ = clearCooldown(for: link.peerID)
+        if link.role == .peripheral {
+            peripheralConsecutiveFailureCount[link.peerID] = nil
+            peripheralFailureCooldowns[link.peerID] = nil
+            peripheralReauthLoggedCooldowns.remove(link.peerID)
+            Self.recordPeripheralAuthSuccess(
+                now: now, lastAuth: &peripheralLastAuthAt[link.peerID],
+                burstReference: &peripheralReauthBurstReferenceAt[link.peerID],
+                burstCount: &peripheralActiveReauthCount[link.peerID]
+            )
+            for peer in Array(centralPeers.values) where peer.phase != .authenticated {
+                cancel(peer)
+            }
+        }
         lastAuthDate = now
         lastConnectionPath = path
-        if link.role == .central {
+        // Persist the peer UUID for peripheral-role auths as well so cold launches can
+        // actively retrieve and reconnect to a partner that only ever connected as central.
+        if lastAuthenticatedPeripheralID != link.peerID {
             lastAuthenticatedPeripheralID = link.peerID
             configStore.lastAuthenticatedPeripheralID = link.peerID
         }
-        record(.auth, "authenticated", "Authenticated BLE peer.",
-               metadata: ["peerID": link.peerID.uuidString, "role": link.role.rawValue, "path": path.rawValue])
+        let shouldLogAuth = !wasAlreadyActive
+            || (lastLoggedAuthByLink[link].map { now.timeIntervalSince($0) >= 60 } ?? true)
+        if shouldLogAuth {
+            lastLoggedAuthByLink[link] = now
+            record(.auth, "authenticated", "Authenticated BLE peer.",
+                   metadata: ["peerID": link.peerID.uuidString, "role": link.role.rawValue, "path": path.rawValue])
+        }
         if let session = coordinator.linkAuthenticated(
             link, pairID: pairID, at: now, connectionPath: path, batteryLevel: metrics.batteryLevel()
         ) {
@@ -693,16 +755,17 @@ public final class OurHoursBLEEngine: NSObject, @unchecked Sendable {
                 at: now,
                 metadata: ["id": session.id.uuidString]
             )
-        } else if coordinator.recordActiveHeartbeat(at: now, minimumInterval: 0) != nil {
+        } else if coordinator.recordActiveHeartbeat(at: now, minimumInterval: BLEConstants.activeSessionHeartbeatSeconds) != nil {
             persistSessions()
         }
         updateHeartbeatTimer()
     }
 
-    private func disconnected(
+    func disconnected(
         _ link: ActiveLinkKey, at: Date = Date(), reason: SessionEndReason,
         errorDescription: String? = nil, isReconnecting: Bool? = nil
     ) {
+        lastLoggedAuthByLink[link] = nil
         if let session = coordinator.linkDisconnected(
             link, at: at, endReason: reason, disconnectErrorDescription: errorDescription,
             isAutoReconnectPending: isReconnecting, batteryLevel: metrics.batteryLevel()
@@ -767,6 +830,10 @@ public final class OurHoursBLEEngine: NSObject, @unchecked Sendable {
         } else {
             centralPeers.removeAll()
         }
+        clearPeripheralCooldowns()
+        resubscribeNeededPeers.removeAll()
+        lastBackgroundWakeAt = nil
+        lastLoggedAuthByLink.removeAll()
         discardPeripheralService()
     }
 
@@ -825,14 +892,19 @@ extension OurHoursBLEEngine: CBCentralManagerDelegate, CBPeripheralDelegate {
         }
     }
 
-    private func connect(_ peripheral: CBPeripheral, path: ConnectionPath) {
+    private func connect(_ peripheral: CBPeripheral, path: ConnectionPath, enableAutoReconnect: Bool = true) {
         let id = peripheral.identifier
         guard let manager = centralManager, !hasAuthenticatedCentral, !isInCooldown(id) else { return }
         if centralPeers[id] != nil { return }
-        let peer = CentralPeer(peripheral, path: path)
+        let peer = CentralPeer(peripheral, path: path, usedAutoReconnect: enableAutoReconnect)
         centralPeers[id] = peer
-        manager.connect(peripheral, options: [CBConnectPeripheralOptionEnableAutoReconnect: true])
-        record(.central, "connectionRequested", "Requested a BLE connection.", metadata: ["peerID": id.uuidString])
+        let options: [String: Any]? = enableAutoReconnect ? [CBConnectPeripheralOptionEnableAutoReconnect: true] : nil
+        manager.connect(peripheral, options: options)
+        var metadata = ["peerID": id.uuidString, "path": path.rawValue]
+        if !enableAutoReconnect {
+            metadata["autoReconnect"] = "false"
+        }
+        record(.central, "connectionRequested", "Requested a BLE connection.", metadata: metadata)
     }
 
     private func cancel(_ peer: CentralPeer) {
@@ -852,13 +924,10 @@ extension OurHoursBLEEngine: CBCentralManagerDelegate, CBPeripheralDelegate {
         }
     }
 
-    private func isInCooldown(_ id: UUID, now: Date = Date()) -> Bool {
+    func isInCooldown(_ id: UUID, now: Date = Date()) -> Bool {
         guard let deadline = cooldowns[id] else { return false }
         if now >= deadline {
             cooldowns[id] = nil
-            #if os(iOS)
-            cooldownBackgroundTasks.removeValue(forKey: id)?.end()
-            #endif
             return false
         }
         return true
@@ -866,11 +935,7 @@ extension OurHoursBLEEngine: CBCentralManagerDelegate, CBPeripheralDelegate {
 
     @discardableResult
     private func clearCooldown(for id: UUID) -> Bool {
-        let removed = cooldowns.removeValue(forKey: id) != nil
-        #if os(iOS)
-        cooldownBackgroundTasks.removeValue(forKey: id)?.end()
-        #endif
-        return removed
+        cooldowns.removeValue(forKey: id) != nil
     }
 
     @discardableResult
@@ -878,9 +943,6 @@ extension OurHoursBLEEngine: CBCentralManagerDelegate, CBPeripheralDelegate {
         var purged = false
         for (id, deadline) in cooldowns where now >= deadline {
             cooldowns.removeValue(forKey: id)
-            #if os(iOS)
-            cooldownBackgroundTasks.removeValue(forKey: id)?.end()
-            #endif
             purged = true
         }
         return purged
@@ -888,28 +950,32 @@ extension OurHoursBLEEngine: CBCentralManagerDelegate, CBPeripheralDelegate {
 
     private func clearAllCooldowns() {
         cooldowns.removeAll()
-        #if os(iOS)
-        for task in cooldownBackgroundTasks.values { task.end() }
-        cooldownBackgroundTasks.removeAll()
-        #endif
+        consecutiveFailureCount.removeAll()
+        resubscribeNeededPeers.removeAll()
+        clearPeripheralCooldowns()
     }
 
-    private func enterCooldown(_ id: UUID, duration: TimeInterval = BLEConstants.failedPeerCooldownSeconds) {
-        let deadline = Date().addingTimeInterval(duration)
-        cooldowns[id] = deadline
-        #if os(iOS)
-        cooldownBackgroundTasks.removeValue(forKey: id)?.end()
-        if duration <= 25 {
-            cooldownBackgroundTasks[id] = BLEBackgroundTask(name: "OurHoursBLECooldownRetry")
-        }
-        #endif
-        queue.asyncAfter(deadline: .now() + duration) { [weak self] in
-            guard let self, cooldowns[id] == deadline else { return }
-            _ = clearCooldown(for: id)
-            // Discovery with duplicate filtering may already have seen this peer.
-            if centralManager?.isScanning == true { centralManager?.stopScan() }
-            refreshCentral(lookup: true)
-            publish()
+    private func clearPeripheralCooldowns() {
+        peripheralConsecutiveFailureCount.removeAll()
+        peripheralFailureCooldowns.removeAll()
+        peripheralLastAuthAt.removeAll()
+        peripheralReauthBurstReferenceAt.removeAll()
+        peripheralActiveReauthCount.removeAll()
+        peripheralReauthLoggedCooldowns.removeAll()
+    }
+
+    func enterCooldown(_ id: UUID, duration: TimeInterval = BLEConstants.failedPeerCooldownSeconds) {
+        onQueue {
+            let deadline = Date().addingTimeInterval(duration)
+            cooldowns[id] = deadline
+            queue.asyncAfter(deadline: .now() + duration) { [weak self] in
+                guard let self, cooldowns[id] == deadline else { return }
+                _ = clearCooldown(for: id)
+                // Discovery with duplicate filtering may already have seen this peer.
+                if centralManager?.isScanning == true { centralManager?.stopScan() }
+                refreshCentral(lookup: true)
+                publish()
+            }
         }
     }
 
@@ -918,20 +984,76 @@ extension OurHoursBLEEngine: CBCentralManagerDelegate, CBPeripheralDelegate {
         return nsError.domain == CBATTErrorDomain && nsError.code == CBATTError.invalidHandle.rawValue
     }
 
+    static func isEncryptionTimeoutError(_ error: (any Error)?) -> Bool {
+        guard let nsError = error as NSError? else { return false }
+        return nsError.domain == CBErrorDomain && nsError.code == CBError.encryptionTimedOut.rawValue
+    }
+
+    private static func backoffCooldown(base: TimeInterval, consecutiveFailures: Int) -> TimeInterval {
+        switch max(1, consecutiveFailures) {
+        case 1:
+            return base
+        case 2:
+            return min(BLEConstants.failedPeerCooldownSeconds, base * 3)
+        case 3:
+            return min(BLEConstants.failedPeerCooldownSeconds, base * 9)
+        default:
+            return BLEConstants.failedPeerCooldownSeconds
+        }
+    }
+
     static func authFailureCooldown(
-        for peerID: UUID, lastAuthenticatedPeripheralID: UUID?, error: any Error
+        for peerID: UUID,
+        lastAuthenticatedPeripheralID: UUID?,
+        error: any Error,
+        consecutiveFailures: Int = 1
     ) -> TimeInterval {
         guard peerID == lastAuthenticatedPeripheralID else {
             return BLEConstants.failedPeerCooldownSeconds
         }
+        return peripheralFailureCooldown(error: error, consecutiveFailures: consecutiveFailures)
+    }
+
+    static func peripheralActiveReauthCooldown(burstCount: Int) -> TimeInterval {
+        guard burstCount < 4 else { return BLEConstants.failedPeerCooldownSeconds }
+        return backoffCooldown(
+            base: BLEConstants.peripheralReauthCooldownBaseSeconds, consecutiveFailures: max(2, burstCount) - 1
+        )
+    }
+
+    static func peripheralFailureCooldown(error: any Error, consecutiveFailures: Int = 1) -> TimeInterval {
         // Keep long cooldown only for hard cryptographic / pairing rejections (wrong key, epoch, role, etc.).
         if let authError = error as? AuthError, authError != .expired {
             return BLEConstants.failedPeerCooldownSeconds
         }
-        return BLEConstants.knownPeerAuthFailureCooldownSeconds
+        return backoffCooldown(
+            base: BLEConstants.knownPeerAuthFailureCooldownSeconds,
+            consecutiveFailures: consecutiveFailures
+        )
+    }
+
+    static func connectionFailureCooldown(
+        for peerID: UUID,
+        lastAuthenticatedPeripheralID: UUID?,
+        consecutiveFailures: Int = 1
+    ) -> TimeInterval {
+        guard peerID == lastAuthenticatedPeripheralID else {
+            return BLEConstants.failedPeerCooldownSeconds
+        }
+        return backoffCooldown(
+            base: BLEConstants.knownPeerConnectionFailureCooldownSeconds,
+            consecutiveFailures: consecutiveFailures
+        )
+    }
+
+    static func expireAuthIfNeeded(startedAt: Date?, now: Date, fail: (AuthError) -> Void) -> Bool {
+        guard let startedAt, now.timeIntervalSince(startedAt) >= BLEConstants.authTimeoutSeconds else { return false }
+        fail(.expired)
+        return true
     }
 
     private func failCentralAuth(_ peer: CentralPeer, error: any Error) {
+        guard peer.phase == .authenticating else { return }
         let id = peer.peripheral.identifier
         if Self.isInvalidHandleError(error), !peer.invalidHandleRetried,
            peer.peripheral.state == .connected, canRecord, let pairConfiguration {
@@ -949,15 +1071,35 @@ extension OurHoursBLEEngine: CBCentralManagerDelegate, CBPeripheralDelegate {
             }
             return
         }
-        let cooldown = Self.authFailureCooldown(
-            for: id, lastAuthenticatedPeripheralID: lastAuthenticatedPeripheralID, error: error
-        )
-        enterCooldown(id, duration: cooldown)
+        recordCentralAuthFailure(id, error: error)
         cancel(peer)
-        recordError(.auth, "centralAuthFailed", error,
-                    metadata: ["peerID": id.uuidString, "cooldownSeconds": String(Int(cooldown))])
         reconcileLaunchIfReady()
         refreshCentral(lookup: false)
+    }
+
+    func recordCentralAuthFailure(_ id: UUID, error: any Error) {
+        let failures = (consecutiveFailureCount[id] ?? 0) + 1
+        consecutiveFailureCount[id] = failures
+        if let authError = error as? AuthError, authError == .expired {
+            resubscribeNeededPeers.insert(id)
+        }
+        let cooldown = Self.authFailureCooldown(
+            for: id,
+            lastAuthenticatedPeripheralID: lastAuthenticatedPeripheralID,
+            error: error,
+            consecutiveFailures: failures
+        )
+        enterCooldown(id, duration: cooldown)
+        recordError(
+            .auth,
+            "centralAuthFailed",
+            error,
+            metadata: [
+                "peerID": id.uuidString,
+                "cooldownSeconds": String(Int(cooldown)),
+                "failures": String(failures)
+            ]
+        )
     }
 
     private func startCentralAuth(_ peer: CentralPeer) {
@@ -1081,14 +1223,39 @@ extension OurHoursBLEEngine: CBCentralManagerDelegate, CBPeripheralDelegate {
     ) {
         guard central === centralManager, let peer = centralPeers[peripheral.identifier],
               peer.peripheral === peripheral else { return }
-        centralPeers[peripheral.identifier] = nil
+        let id = peripheral.identifier
+        centralPeers[id] = nil
         if peer.phase != .cancelling {
-            let cooldown = peripheral.identifier == lastAuthenticatedPeripheralID
-                ? BLEConstants.knownPeerConnectionFailureCooldownSeconds
-                : BLEConstants.failedPeerCooldownSeconds
-            enterCooldown(peripheral.identifier, duration: cooldown)
-            recordError(.central, "connectionFailed", error ?? TransportError.connectionFailed,
-                        metadata: ["peerID": peripheral.identifier.uuidString, "cooldownSeconds": String(Int(cooldown))])
+            if peer.usedAutoReconnect, Self.isEncryptionTimeoutError(error),
+               canRecord, !hasAuthenticatedCentral, !isInCooldown(id) {
+                record(
+                    .central,
+                    "connectionEncryptionFallback",
+                    "Retrying BLE connection without auto-reconnect after encryption timeout.",
+                    metadata: ["peerID": id.uuidString, "path": peer.path.rawValue]
+                )
+                connect(peripheral, path: peer.path, enableAutoReconnect: false)
+                publish()
+                return
+            }
+            let failures = (consecutiveFailureCount[id] ?? 0) + 1
+            consecutiveFailureCount[id] = failures
+            let cooldown = Self.connectionFailureCooldown(
+                for: id,
+                lastAuthenticatedPeripheralID: lastAuthenticatedPeripheralID,
+                consecutiveFailures: failures
+            )
+            enterCooldown(id, duration: cooldown)
+            recordError(
+                .central,
+                "connectionFailed",
+                error ?? TransportError.connectionFailed,
+                metadata: [
+                    "peerID": id.uuidString,
+                    "cooldownSeconds": String(Int(cooldown)),
+                    "failures": String(failures)
+                ]
+            )
         }
         reconcileLaunchIfReady()
         refreshCentral(lookup: true)
@@ -1182,10 +1349,17 @@ extension OurHoursBLEEngine: CBCentralManagerDelegate, CBPeripheralDelegate {
             return
         }
         peer.characteristic = characteristic
+        let peerID = peripheral.identifier
         if characteristic.isNotifying {
-            // Request a fresh challenge without unsubscribing a live restored partner link.
-            record(.auth, "helloSolicited", "Solicited server hello on existing subscription.", metadata: ["peerID": peripheral.identifier.uuidString])
-            peripheral.writeValue(Data([0x00]), for: characteristic, type: .withResponse)
+            if resubscribeNeededPeers.contains(peerID) {
+                record(.auth, "resubscribeRequested", "Resetting stale GATT notification subscription before requesting server hello.",
+                       metadata: ["peerID": peerID.uuidString])
+                peripheral.setNotifyValue(false, for: characteristic)
+            } else {
+                // Request a fresh challenge without unsubscribing a live restored partner link.
+                record(.auth, "helloSolicited", "Solicited server hello on existing subscription.", metadata: ["peerID": peerID.uuidString, "reason": "existingSubscription"])
+                peripheral.writeValue(Data([0x00]), for: characteristic, type: .withResponse)
+            }
         } else {
             peripheral.setNotifyValue(true, for: characteristic)
         }
@@ -1199,7 +1373,11 @@ extension OurHoursBLEEngine: CBCentralManagerDelegate, CBPeripheralDelegate {
         if let error {
             failCentralAuth(peer, error: error)
         } else if !characteristic.isNotifying {
-            failCentralAuth(peer, error: TransportError.subscriptionFailed)
+            if resubscribeNeededPeers.remove(peripheral.identifier) != nil {
+                peripheral.setNotifyValue(true, for: characteristic)
+            } else {
+                failCentralAuth(peer, error: TransportError.subscriptionFailed)
+            }
         } else if let token = peer.timeoutID {
             let id = peripheral.identifier
             queue.asyncAfter(deadline: .now() + .milliseconds(1500)) { [weak self] in
@@ -1210,7 +1388,7 @@ extension OurHoursBLEEngine: CBCentralManagerDelegate, CBPeripheralDelegate {
                       !current.awaitingServerAuth,
                       let char = current.characteristic,
                       char.isNotifying else { return }
-                record(.auth, "helloSolicited", "Solicited server hello after subscribe silence.", metadata: ["peerID": id.uuidString])
+                record(.auth, "helloSolicited", "Solicited server hello after subscribe silence.", metadata: ["peerID": id.uuidString, "reason": "subscribeSilence"])
                 current.peripheral.writeValue(Data([0x00]), for: char, type: .withResponse)
                 publish()
             }
@@ -1344,9 +1522,90 @@ extension OurHoursBLEEngine: CBPeripheralManagerDelegate {
         }
     }
 
+    private func isPeripheralInCooldown(_ id: UUID, now: Date = Date()) -> Bool {
+        guard let deadline = peripheralFailureCooldowns[id] else { return false }
+        guard now >= deadline else { return true }
+        peripheralFailureCooldowns[id] = nil
+        peripheralReauthLoggedCooldowns.remove(id)
+        return false
+    }
+
+    private func purgeExpiredPeripheralCooldowns(now: Date = Date()) -> Bool {
+        let count = peripheralFailureCooldowns.count
+        for id in peripheralFailureCooldowns.keys {
+            _ = isPeripheralInCooldown(id, now: now)
+        }
+        return peripheralFailureCooldowns.count != count
+    }
+
+    static func recordPeripheralAuthSuccess(
+        now: Date, lastAuth: inout Date?, burstReference: inout Date?, burstCount: inout Int?
+    ) {
+        if let reference = burstReference ?? lastAuth,
+           now.timeIntervalSince(reference) >= BLEConstants.peripheralReauthBurstWindowSeconds {
+            burstCount = nil
+        }
+        lastAuth = now
+        burstReference = now
+    }
+
+    static func peripheralReauthDeadline(
+        now: Date, lastAuth: Date?, burstReference: inout Date?, burstCount: inout Int?
+    ) -> Date? {
+        guard let reference = burstReference ?? lastAuth,
+              now.timeIntervalSince(reference) < BLEConstants.peripheralReauthBurstWindowSeconds else {
+            burstCount = nil
+            return nil
+        }
+
+        let count = (burstCount ?? 0) + 1
+        burstCount = count
+        guard count >= 2 else { return nil }
+
+        let deadline = now.addingTimeInterval(peripheralActiveReauthCooldown(burstCount: count))
+        // Only time after the enforced cooldown counts toward a quiet window.
+        burstReference = deadline
+        return deadline
+    }
+
+    enum PeripheralAuthRequestDecision {
+        case start, pending, reject
+    }
+
+    func peripheralAuthRequest(_ id: UUID, pendingSince: Date?, now: Date) -> PeripheralAuthRequestDecision {
+        if let pendingSince {
+            guard Self.expireAuthIfNeeded(startedAt: pendingSince, now: now, fail: {
+                failPeripheralAuth(id, error: $0, now: now)
+            }) else { return .pending }
+            reconcileLaunchIfReady()
+            publish()
+        }
+        if isPeripheralInCooldown(id, now: now) { return .reject }
+        if throttlePeripheralAuthBurst(id, now: now) {
+            publish()
+            return .reject
+        }
+        return .start
+    }
+
+    private func throttlePeripheralAuthBurst(_ id: UUID, now: Date) -> Bool {
+        guard launchReconciled,
+              let deadline = Self.peripheralReauthDeadline(
+                now: now, lastAuth: peripheralLastAuthAt[id],
+                burstReference: &peripheralReauthBurstReferenceAt[id], burstCount: &peripheralActiveReauthCount[id]
+              ) else { return false }
+        peripheralFailureCooldowns[id] = deadline
+        peripheralPeers[id] = nil
+        if peripheralReauthLoggedCooldowns.insert(id).inserted {
+            record(.auth, "peripheralReauthThrottled", "Throttled repeated hello requests.",
+                   metadata: ["peerID": id.uuidString, "cooldownSeconds": String(Int(deadline.timeIntervalSince(now)))])
+        }
+        return true
+    }
+
     private func startPeripheralAuth(_ central: CBCentral, path: ConnectionPath) {
-        guard let pairConfiguration, canRecord, peripheralPeers[central.identifier] == nil else { return }
         let id = central.identifier
+        guard let pairConfiguration, canRecord, peripheralPeers[id] == nil, !isPeripheralInCooldown(id) else { return }
         let token = UUID()
         var handshake = PeripheralAuthSession(configuration: pairConfiguration)
         do {
@@ -1382,9 +1641,15 @@ extension OurHoursBLEEngine: CBPeripheralManagerDelegate {
         }
     }
 
-    private func failPeripheralAuth(_ id: UUID, error: any Error) {
+    private func failPeripheralAuth(_ id: UUID, error: any Error, now: Date = Date()) {
         peripheralPeers[id] = nil
-        recordError(.auth, "peripheralAuthFailed", error, metadata: ["peerID": id.uuidString])
+        let failures = (peripheralConsecutiveFailureCount[id] ?? 0) + 1
+        peripheralConsecutiveFailureCount[id] = failures
+        let cooldown = Self.peripheralFailureCooldown(error: error, consecutiveFailures: failures)
+        peripheralFailureCooldowns[id] = now.addingTimeInterval(cooldown)
+        recordError(.auth, "peripheralAuthFailed", error, metadata: [
+            "peerID": id.uuidString, "cooldownSeconds": String(Int(cooldown)), "failures": String(failures)
+        ])
     }
 
     public func peripheralManagerDidUpdateState(_ peripheral: CBPeripheralManager) {
@@ -1462,6 +1727,9 @@ extension OurHoursBLEEngine: CBPeripheralManagerDelegate {
         _ peripheral: CBPeripheralManager, central: CBCentral, didSubscribeTo characteristic: CBCharacteristic
     ) {
         guard peripheral === peripheralManager, characteristic === authCharacteristic else { return }
+        let id = central.identifier
+        guard canRecord, peripheralPeers[id] == nil,
+              peripheralAuthRequest(id, pendingSince: nil, now: Date()) == .start else { return }
         startPeripheralAuth(central, path: .incomingPeripheral)
         publish()
     }
@@ -1470,10 +1738,6 @@ extension OurHoursBLEEngine: CBPeripheralManagerDelegate {
         // CoreBluetooth expects one response to the first request of a write batch.
         guard peripheral === peripheralManager, let request = requests.first else { return }
         let id = request.central.identifier
-        defer {
-            reconcileLaunchIfReady()
-            publish()
-        }
         guard requests.allSatisfy({
             $0.characteristic.uuid == BLEConstants.authCharacteristicUUID
                 && $0.characteristic === authCharacteristic && $0.central.identifier == id
@@ -1486,11 +1750,29 @@ extension OurHoursBLEEngine: CBPeripheralManagerDelegate {
                 peripheral.respond(to: request, withResult: .insufficientAuthentication)
                 return
             }
+            let peer = peripheralPeers[id]
+            let pendingSince = peer?.isAuthenticating == true ? peer?.authStartedAt : nil
+            switch peripheralAuthRequest(id, pendingSince: pendingSince, now: Date()) {
+            case .pending:
+                peripheral.respond(to: request, withResult: .success)
+                return
+            case .reject:
+                peripheral.respond(to: request, withResult: .insufficientAuthentication)
+                return
+            case .start:
+                break
+            }
             peripheral.respond(to: request, withResult: .success)
             peripheralPeers[id] = nil
             let path: ConnectionPath = (!launchReconciled || coordinator.activeLinks.contains(.peripheral(id))) ? .restoredConnection : .incomingPeripheral
             startPeripheralAuth(request.central, path: path)
+            reconcileLaunchIfReady()
+            publish()
             return
+        }
+        defer {
+            reconcileLaunchIfReady()
+            publish()
         }
         guard canRecord, var peer = peripheralPeers[id], var handshake = peer.handshake, peer.pending == nil else {
             peripheral.respond(to: request, withResult: .insufficientAuthentication)
@@ -1553,7 +1835,11 @@ extension OurHoursBLEEngine: CBPeripheralManagerDelegate {
         if !launchReconciled, wasRestoredSubscriber, coordinator.activeSession != nil {
             finishLaunch(restoredLink: .peripheral(id))
         }
-        peripheralPeers[id] = nil
+        if peripheralPeers[id]?.isAuthenticating == true, !isPeripheralInCooldown(id) {
+            failPeripheralAuth(id, error: TransportError.subscriptionFailed)
+        } else {
+            peripheralPeers[id] = nil
+        }
         restoredCentrals.removeAll { $0.identifier == id }
         restoredPeripheralIDs.remove(id)
         record(.peripheral, "unsubscribed", "BLE central unsubscribed.", metadata: ["peerID": id.uuidString])

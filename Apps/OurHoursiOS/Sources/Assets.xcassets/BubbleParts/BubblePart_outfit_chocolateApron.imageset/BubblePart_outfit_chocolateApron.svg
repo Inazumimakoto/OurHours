@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="184.32" height="184.32" viewBox="0 0 184.32 184.32">
+  <defs>
+    <linearGradient id="chBase" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#8A563E"/>
+      <stop offset="55%" stop-color="#6B3F2B"/>
+      <stop offset="100%" stop-color="#522D1E"/>
+    </linearGradient>
+    <linearGradient id="chCream" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFF5F8"/>
+      <stop offset="100%" stop-color="#FFDCE8"/>
+    </linearGradient>
+  </defs>
+  <g transform="translate(28.16, 28.16)">
+    <path d="M 27 100 C 40 110, 88 110, 101 100 C 104 112, 99 124, 91 128 C 76 134, 52 134, 37 128 C 29 124, 24 112, 27 100 Z" fill="url(#chCream)" stroke="#8F5C48" stroke-width="1.9" stroke-linejoin="round"/>
+    <path d="M 35 103 L 44 106 L 45 111 Q 64 114 83 111 L 84 106 L 93 103 C 97 114, 97 124, 90 128 C 75 134, 53 134, 38 128 C 31 124, 31 114, 35 103 Z" fill="url(#chBase)" stroke="#472416" stroke-width="2.0" stroke-linejoin="round"/>
+    <path d="M 34 123 C 39 128, 45 125, 50 128 C 55 131, 60 128, 64 130 C 68 128, 73 131, 78 128 C 83 125, 89 128, 94 123" fill="none" stroke="#FFE4EE" stroke-width="2.2" stroke-linecap="round"/>
+    <path d="M 64 124 C 58 119, 55 115, 58 112 C 60 110, 63 111.5, 64 113.5 C 65 111.5, 68 110, 70 112 C 73 115, 70 119, 64 124 Z" fill="#FF8BB2" stroke="#FFFFFF" stroke-width="1.3" stroke-linejoin="round"/>
+    <circle cx="43.5" cy="111.5" r="2.3" fill="#FFD6E4"/>
+    <circle cx="84.5" cy="111.5" r="2.3" fill="#FFD6E4"/>
+  </g>
+</svg>

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="184.32" height="184.32" viewBox="0 0 184.32 184.32">
+  <defs>
+    <linearGradient id="sqLens" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.40"/>
+      <stop offset="100%" stop-color="#DCEBFF" stop-opacity="0.18"/>
+    </linearGradient>
+  </defs>
+  <g transform="translate(28.16, 28.16)">
+    <rect x="33.5" y="48.5" width="25" height="19.5" rx="5.0" fill="url(#sqLens)" stroke="#2E3A5E" stroke-width="2.7"/>
+    <rect x="68.5" y="48.5" width="25" height="19.5" rx="5.0" fill="url(#sqLens)" stroke="#2E3A5E" stroke-width="2.7"/>
+    <line x1="58.5" y1="57" x2="68.5" y2="57" stroke="#2E3A5E" stroke-width="2.6" stroke-linecap="round"/>
+    <path d="M 33.5 55 L 23 53.5 M 93.5 55 L 104 53.5" fill="none" stroke="#2E3A5E" stroke-width="2.4" stroke-linecap="round"/>
+    <path d="M 38.5 54 L 43 50.5 M 73.5 54 L 78 50.5" fill="none" stroke="#FFFFFF" stroke-opacity="0.8" stroke-width="1.9" stroke-linecap="round"/>
+  </g>
+</svg>

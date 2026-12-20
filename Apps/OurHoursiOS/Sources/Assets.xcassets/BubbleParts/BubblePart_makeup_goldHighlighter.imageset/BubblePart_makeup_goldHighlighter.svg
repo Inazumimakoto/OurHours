@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="184.32" height="184.32" viewBox="0 0 184.32 184.32">
+  <defs>
+    <radialGradient id="ghGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#FFF2A8" stop-opacity="0.68"/>
+      <stop offset="100%" stop-color="#FFF2A8" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <g transform="translate(28.16, 28.16)">
+    <ellipse cx="34.5" cy="67" rx="11" ry="6.5" fill="url(#ghGlow)"/>
+    <ellipse cx="93.5" cy="67" rx="11" ry="6.5" fill="url(#ghGlow)"/>
+    <ellipse cx="64" cy="62" rx="8.5" ry="5" fill="url(#ghGlow)"/>
+    <path d="M 30.50 61.70 Q 31.41 64.59 34.30 65.50 Q 31.41 66.41 30.50 69.30 Q 29.59 66.41 26.70 65.50 Q 29.59 64.59 30.50 61.70 Z" fill="#FFFFFF"/>
+    <path d="M 97.50 61.70 Q 98.41 64.59 101.30 65.50 Q 98.41 66.41 97.50 69.30 Q 96.59 66.41 93.70 65.50 Q 96.59 64.59 97.50 61.70 Z" fill="#FFFFFF"/>
+    <path d="M 64.00 57.50 Q 64.72 59.78 67.00 60.50 Q 64.72 61.22 64.00 63.50 Q 63.28 61.22 61.00 60.50 Q 63.28 59.78 64.00 57.50 Z" fill="#FFFFFF"/>
+  </g>
+</svg>

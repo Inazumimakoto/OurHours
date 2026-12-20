@@ -1,7 +1,6 @@
 import AVKit
 import MapKit
 import OurHoursCore
-import PhotosUI
 import SwiftUI
 import UIKit
 
@@ -9,8 +8,21 @@ struct MediaTransferProgressBanner: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
+        if model.unreadableImportCount > 0 {
+            HStack {
+                Text(OHText("アクセス範囲外・削除済み・変換できない項目を\(model.unreadableImportCount)件スキップしました。", "已略過 \(model.unreadableImportCount) 個無權存取、已刪除或無法轉換的項目。"))
+                Button(OHText("閉じる", "關閉")) { model.dismissImportFailures() }
+            }.font(.caption)
+        }
+        if model.deferredImportCount > 0 {
+            HStack {
+                Text(OHText("取り込み保留 \(model.deferredImportCount)件", "暫緩匯入 \(model.deferredImportCount) 項"))
+                Button(OHText("再試行", "重試")) { model.requestContinuedUpload?(); model.resumeMediaImports() }
+                Button(OHText("取り消す", "取消"), role: .destructive) { model.cancelDeferredImports() }
+            }.font(.caption)
+        }
         if let progress = model.activeMediaProgress {
-            let percent = Int((progress.overallFraction * 100).rounded())
+            let percent = Int(progress.overallFraction * 100)
             VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 7) {
                     Image(systemName: symbolName(for: progress.phase))
@@ -59,8 +71,14 @@ struct DayPlaceTagsSection: View {
     let onFocusMapCoordinate: ((GeoCoordinate) -> Void)?
 
     @State private var showPlacePicker = false
+    @State private var initialLinkedPhotoIDs: Set<UUID> = []
     @State private var editingTag: DayPlaceTag?
-    @State private var isAddingPlaceMedia = false
+
+    private func edit(_ tag: DayPlaceTag) {
+        initialLinkedPhotoIDs = Set(model.mediaAttachments(linkedToPlaceTagID: tag.id, onDayKey: dayKey).map(\.id))
+        editingTag = tag
+    }
+    @State private var paywallTrigger: PlusPaywallTrigger?
 
     var body: some View {
         let tags = model.placeTags(forDayKey: dayKey)
@@ -70,10 +88,10 @@ struct DayPlaceTagsSection: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
                     ForEach(tags) { tag in
-                        let linkedCount = photos.count(where: { $0.placeTagID == tag.id })
+                        let linkedCount = model.mediaAttachments(linkedToPlaceTagID: tag.id, onDayKey: dayKey).count
                         HStack(spacing: 4) {
                             Button {
-                                editingTag = tag
+                                edit(tag)
                             } label: {
                                 HStack(spacing: 4) {
                                     Image(systemName: tag.coordinate != nil ? "mappin.circle.fill" : "tag.fill")
@@ -110,7 +128,7 @@ struct DayPlaceTagsSection: View {
                                         .contentShape(Circle())
                                 }
                                 .buttonStyle(.plain)
-                                .accessibilityLabel("\(tag.name)を地図で見る")
+                                .accessibilityLabel(OHText("\(tag.name)を地図で見る", "在地圖上查看「\(tag.name)」"))
                             }
                         }
                         .padding(.leading, 10)
@@ -128,22 +146,22 @@ struct DayPlaceTagsSection: View {
                         }
                         .contextMenu {
                             Button {
-                                editingTag = tag
+                                edit(tag)
                             } label: {
-                                Label("編集・写真紐づけ", systemImage: "pencil")
+                                Label(OHText("編集・写真紐づけ", "編輯與連結照片"), systemImage: "pencil")
                             }
                             if let coord = tag.coordinate, let onFocusMapCoordinate {
                                 Button {
                                     onFocusMapCoordinate(coord)
                                 } label: {
-                                    Label("地図で見る", systemImage: "map.fill")
+                                    Label(OHText("地図で見る", "在地圖上查看"), systemImage: "map.fill")
                                 }
                             }
                             Button(role: .destructive) {
                                 UIImpactFeedbackGenerator(style: .light).impactOccurred()
                                 model.deleteDayPlaceTag(id: tag.id)
                             } label: {
-                                Label("削除", systemImage: "trash")
+                                Label(OHText("削除", "刪除"), systemImage: "trash")
                             }
                         }
                     }
@@ -154,7 +172,7 @@ struct DayPlaceTagsSection: View {
                         HStack(spacing: 4) {
                             Image(systemName: "mappin.and.ellipse")
                                 .font(.system(size: 11.5, weight: .bold))
-                            Text("場所を追加")
+                            Text(OHText("場所を追加", "新增地點"))
                                 .font(FoamFont.bold(12.5, relativeTo: .caption))
                         }
                         .foregroundStyle(FoamTheme.ink.opacity(0.74))
@@ -170,11 +188,6 @@ struct DayPlaceTagsSection: View {
                     }
                     .buttonStyle(.plain)
 
-                    if isAddingPlaceMedia {
-                        ProgressView()
-                            .controlSize(.small)
-                            .tint(FoamTheme.ink)
-                    }
                 }
                 .padding(.horizontal, 2)
                 .padding(.vertical, 2)
@@ -182,7 +195,7 @@ struct DayPlaceTagsSection: View {
         }
         .sheet(isPresented: $showPlacePicker) {
             PlaceTagPickerSheet(
-                title: "場所を追加",
+                title: OHText("場所を追加", "新增地點"),
                 photosOnDay: photos,
                 requiresCoordinate: false,
                 allowsMediaAttachment: true
@@ -199,33 +212,26 @@ struct DayPlaceTagsSection: View {
                 }
 
                 guard !result.newlyPickedMedia.isEmpty else { return }
-                let pickedItems = result.newlyPickedMedia
-                Task {
-                    isAddingPlaceMedia = true
-                    defer { isAddingPlaceMedia = false }
-                    await importPickedMediaItems(
-                        pickedItems,
-                        dayKey: dayKey,
-                        model: model,
-                        overrideCoordinate: tag.coordinate,
-                        overrideLocationName: tag.name,
-                        placeTagID: tag.id
-                    )
-                }
+                do {
+                    try model.enqueueMedia(result.newlyPickedMedia, destination: .init(
+                        dayKey: dayKey, placeTagID: tag.id, overrideCoordinate: tag.coordinate, overrideLocationName: tag.name
+                    ), onLimit: { paywallTrigger = $0 })
+                } catch { model.journalError = error.localizedDescription }
             }
         }
         .sheet(item: $editingTag) { tag in
-            let initialLinked = Set(photos.filter { $0.placeTagID == tag.id }.map(\.id))
+            let linked = model.mediaAttachments(linkedToPlaceTagID: tag.id, onDayKey: dayKey)
+            let linkedIDs = Set(linked.map(\.id))
             PlaceTagPickerSheet(
-                title: "場所を編集",
-                photosOnDay: photos,
+                title: OHText("場所を編集", "編輯地點"),
+                photosOnDay: linked + photos.filter { !linkedIDs.contains($0.id) },
                 requiresCoordinate: false,
                 allowsMediaAttachment: true,
                 initialCoordinate: tag.coordinate,
                 initialName: tag.name,
                 initialAddress: tag.address,
-                initialLinkedMediaIDs: initialLinked,
-                submitButtonTitle: "保存",
+                initialLinkedMediaIDs: initialLinkedPhotoIDs,
+                submitButtonTitle: OHText("保存", "儲存"),
                 onOpenOnMap: onFocusMapCoordinate,
                 onDelete: {
                     model.deleteDayPlaceTag(id: tag.id)
@@ -238,24 +244,17 @@ struct DayPlaceTagsSection: View {
                     coordinate: result.coordinate
                 ) else { return }
 
-                model.setLinkedMedia(result.linkedExistingMediaIDs, for: updatedTag)
+                model.updateLinkedMedia(from: initialLinkedPhotoIDs, to: result.linkedExistingMediaIDs, for: updatedTag)
 
                 guard !result.newlyPickedMedia.isEmpty else { return }
-                let pickedItems = result.newlyPickedMedia
-                Task {
-                    isAddingPlaceMedia = true
-                    defer { isAddingPlaceMedia = false }
-                    await importPickedMediaItems(
-                        pickedItems,
-                        dayKey: dayKey,
-                        model: model,
-                        overrideCoordinate: updatedTag.coordinate,
-                        overrideLocationName: updatedTag.name,
-                        placeTagID: updatedTag.id
-                    )
-                }
+                do {
+                    try model.enqueueMedia(result.newlyPickedMedia, destination: .init(
+                        dayKey: dayKey, placeTagID: updatedTag.id, overrideCoordinate: updatedTag.coordinate, overrideLocationName: updatedTag.name
+                    ), onLimit: { paywallTrigger = $0 })
+                } catch { model.journalError = error.localizedDescription }
             }
         }
+        .plusPaywallCover(item: $paywallTrigger)
     }
 }
 
@@ -264,10 +263,11 @@ struct DayPhotosSection: View {
     let dayKey: String
     let onFocusMapCoordinate: ((GeoCoordinate) -> Void)?
 
-    @State private var pickerItems: [PhotosPickerItem] = []
-    @State private var isProcessingPhotos = false
+    @State private var deletion: DayPhotoAttachment?
     @State private var viewerSelection: PhotoViewerSelection?
     @State private var editingLocationPhoto: DayPhotoAttachment?
+    @State private var editingTagsPhoto: DayPhotoAttachment?
+    @State private var paywallTrigger: PlusPaywallTrigger?
 
     private struct PhotoViewerSelection: Identifiable {
         let id: UUID
@@ -275,21 +275,18 @@ struct DayPhotosSection: View {
 
     var body: some View {
         let photos = model.photos(forDayKey: dayKey)
-        let processing = isProcessingPhotos
+        let processing = model.mediaImportProgress != nil
 
         VStack(alignment: .leading, spacing: 8) {
             MediaTransferProgressBanner()
 
             if photos.isEmpty {
                 HStack(spacing: 8) {
-                    PhotosPicker(
-                        selection: $pickerItems,
-                        matching: .any(of: [.images, .videos])
-                    ) {
+                    MediaPickerButton(destination: .init(dayKey: dayKey), onLimit: { paywallTrigger = $0 }) {
                         HStack(spacing: 5) {
                             Image(systemName: "photo.on.rectangle.angled")
                                 .font(.system(size: 12, weight: .bold))
-                            Text("写真・動画を追加")
+                            Text(OHText("写真・動画を追加", "新增照片與影片"))
                                 .font(FoamFont.bold(12.5, relativeTo: .caption))
                         }
                         .foregroundStyle(FoamTheme.ink.opacity(0.76))
@@ -305,11 +302,6 @@ struct DayPhotosSection: View {
                     }
                     .disabled(processing)
 
-                    if processing && model.activeMediaProgress == nil {
-                        ProgressView()
-                            .controlSize(.small)
-                            .tint(FoamTheme.ink)
-                    }
                     Spacer(minLength: 0)
                 }
             } else {
@@ -394,45 +386,40 @@ struct DayPhotosSection: View {
                                 .frame(width: 86, height: 86)
                             }
                             .buttonStyle(.plain)
-                            .accessibilityLabel(photo.locationName ?? (photo.mediaKind == .video ? "この日の動画" : "この日の写真"))
+                            .accessibilityLabel(photo.locationName ?? (photo.mediaKind == .video ? OHText("この日の動画", "當天的影片") : OHText("この日の写真", "當天的照片")))
                             .contextMenu {
+                                Button {
+                                    editingTagsPhoto = photo
+                                } label: {
+                                    Label(OHText("タグを編集", "編輯標籤"), systemImage: "tag")
+                                }
                                 Button {
                                     editingLocationPhoto = photo
                                 } label: {
-                                    Label(photo.coordinate == nil ? "場所を検索してつける" : "店舗・位置を調整", systemImage: "mappin.and.ellipse")
+                                    Label(photo.coordinate == nil ? OHText("場所を検索してつける", "搜尋並加入地點") : OHText("店舗・位置を調整", "調整店家或位置"), systemImage: "mappin.and.ellipse")
                                 }
                                 if let coord = photo.coordinate, let onFocusMapCoordinate {
                                     Button {
                                         onFocusMapCoordinate(coord)
                                     } label: {
-                                        Label("地図で見る", systemImage: "map.fill")
+                                        Label(OHText("地図で見る", "在地圖上查看"), systemImage: "map.fill")
                                     }
                                 }
-                                Button(role: .destructive) {
-                                    model.deleteDayPhoto(id: photo.id)
-                                } label: {
-                                    Label("削除", systemImage: "trash")
+                                if model.canUnlinkDay(photo, day: dayKey) {
+                                    Button(OHText("この日から外す", "從當天移除")) { model.unlinkDayPhoto(id: photo.id, day: dayKey) }
                                 }
+                                Button(OHText("すべての思い出から削除", "從所有回憶中刪除"), role: .destructive) { deletion = photo }
                             }
                         }
 
-                        PhotosPicker(
-                            selection: $pickerItems,
-                            matching: .any(of: [.images, .videos])
-                        ) {
+                        MediaPickerButton(destination: .init(dayKey: dayKey), onLimit: { paywallTrigger = $0 }) {
                             VStack(spacing: 4) {
-                                if processing {
-                                    ProgressView()
-                                        .controlSize(.small)
-                                        .tint(FoamTheme.ink)
-                                } else {
-                                    Image(systemName: "plus")
-                                        .font(.system(size: 18, weight: .bold))
-                                        .foregroundStyle(FoamTheme.ink.opacity(0.68))
-                                    Text("写真・動画")
-                                        .font(FoamFont.bold(10.5, relativeTo: .caption2))
-                                        .foregroundStyle(FoamTheme.ink.opacity(0.62))
-                                }
+                                Image(systemName: "plus")
+                                    .font(.system(size: 18, weight: .bold))
+                                    .foregroundStyle(FoamTheme.ink.opacity(0.68))
+                                Text(OHText("写真・動画", "照片與影片"))
+                                    .font(FoamFont.bold(10.5, relativeTo: .caption2))
+                                    .foregroundStyle(FoamTheme.ink.opacity(0.62))
                             }
                             .frame(width: 86, height: 86)
                             .background(
@@ -451,15 +438,10 @@ struct DayPhotosSection: View {
                 }
             }
         }
-        .onChange(of: pickerItems) { _, items in
-            guard !items.isEmpty else { return }
-            let picked = items
-            pickerItems = []
-            Task {
-                isProcessingPhotos = true
-                defer { isProcessingPhotos = false }
-                await importPickedMediaItems(picked, dayKey: dayKey, model: model)
-            }
+        .confirmationDialog(OHText("すべての日・予定・場所・ウィッシュからこの項目を削除しますか？", "要從所有日期、行程、地點和願望中刪除這個項目嗎？"),
+                            isPresented: Binding(get: { deletion != nil }, set: { if !$0 { deletion = nil } }),
+                            titleVisibility: .visible, presenting: deletion) { photo in
+            Button(OHText("すべての思い出から削除", "從所有回憶中刪除"), role: .destructive) { model.deleteDayPhoto(id: photo.id) }
         }
         .fullScreenCover(item: $viewerSelection) { selection in
             DayPhotoViewerSheet(
@@ -470,14 +452,14 @@ struct DayPhotosSection: View {
         }
         .sheet(item: $editingLocationPhoto) { photo in
             PlaceTagPickerSheet(
-                title: photo.coordinate == nil ? "場所を検索してつける" : "店舗・位置を調整",
+                title: photo.coordinate == nil ? OHText("場所を検索してつける", "搜尋並加入地點") : OHText("店舗・位置を調整", "調整店家或位置"),
                 photosOnDay: model.photos(forDayKey: photo.dayKey),
                 existingPlaceTagsOnDay: model.placeTags(forDayKey: photo.dayKey),
                 requiresCoordinate: true,
                 allowsMediaAttachment: false,
                 initialCoordinate: photo.coordinate,
                 initialName: photo.locationName,
-                submitButtonTitle: "保存"
+                submitButtonTitle: OHText("保存", "儲存")
             ) { result in
                 model.updateDayPhotoLocation(
                     id: photo.id,
@@ -487,108 +469,15 @@ struct DayPhotosSection: View {
                 )
             }
         }
+        .sheet(item: $editingTagsPhoto) { photo in
+            PhotoTagEditorSheet(photoID: photo.id)
+        }
+        .plusPaywallCover(item: $paywallTrigger)
     }
 
     private func formattedVideoDuration(_ seconds: Double) -> String {
         let total = max(0, Int(seconds.rounded()))
         return String(format: "%d:%02d", total / 60, total % 60)
-    }
-}
-
-@MainActor
-private final class ImportBatchGuard {
-    var isFinished = false
-}
-
-@MainActor
-func importPickedMediaItems(
-    _ items: [PhotosPickerItem],
-    dayKey: String?,
-    model: AppModel,
-    overrideCoordinate: GeoCoordinate? = nil,
-    overrideLocationName: String? = nil,
-    placeTagID: UUID? = nil,
-    planID: UUID? = nil,
-    fallbackDayKey: String? = nil
-) async {
-    guard !items.isEmpty else { return }
-    let total = items.count
-    let batchGuard = ImportBatchGuard()
-    defer {
-        batchGuard.isFinished = true
-        model.setMediaImportProgress(nil)
-    }
-
-    for (index, item) in items.enumerated() {
-        let isMovie = item.supportedContentTypes.contains { $0.conforms(to: .movie) }
-        if isMovie {
-            model.setMediaImportProgress(MediaTransferProgress(
-                phase: .importing,
-                completedCount: index,
-                totalCount: total,
-                currentItemFraction: 0.05,
-                detailText: "動画を読み込み中 (\(index + 1)/\(total))"
-            ))
-            if let pickedVideo = try? await item.loadTransferable(type: PickedVideoFile.self) {
-                defer { try? FileManager.default.removeItem(at: pickedVideo.url) }
-                let progressHandler: @Sendable (Double) -> Void = { fraction in
-                    Task { @MainActor in
-                        guard !batchGuard.isFinished else { return }
-                        model.setMediaImportProgress(MediaTransferProgress(
-                            phase: .importing,
-                            completedCount: index,
-                            totalCount: total,
-                            currentItemFraction: fraction,
-                            detailText: "動画を変換中 (\(index + 1)/\(total))"
-                        ))
-                    }
-                }
-                if let dayKey {
-                    _ = await model.addDayVideo(
-                        dayKey: dayKey,
-                        fileURL: pickedVideo.url,
-                        overrideCoordinate: overrideCoordinate,
-                        overrideLocationName: overrideLocationName,
-                        placeTagID: placeTagID,
-                        planID: planID,
-                        onExportProgress: progressHandler
-                    )
-                } else {
-                    _ = await model.addAlbumVideo(
-                        fileURL: pickedVideo.url,
-                        planID: planID,
-                        fallbackDayKey: fallbackDayKey,
-                        onExportProgress: progressHandler
-                    )
-                }
-            }
-        } else {
-            model.setMediaImportProgress(MediaTransferProgress(
-                phase: .importing,
-                completedCount: index,
-                totalCount: total,
-                currentItemFraction: 0.3,
-                detailText: "写真を読み込み中 (\(index + 1)/\(total))"
-            ))
-            if let data = try? await item.loadTransferable(type: Data.self) {
-                if let dayKey {
-                    _ = await model.addDayPhoto(
-                        dayKey: dayKey,
-                        rawImageData: data,
-                        overrideCoordinate: overrideCoordinate,
-                        overrideLocationName: overrideLocationName,
-                        placeTagID: placeTagID,
-                        planID: planID
-                    )
-                } else {
-                    _ = await model.addAlbumPhoto(
-                        rawImageData: data,
-                        planID: planID,
-                        fallbackDayKey: fallbackDayKey
-                    )
-                }
-            }
-        }
     }
 }
 
@@ -604,9 +493,12 @@ struct DayPhotoViewerSheet: View {
     var onFocusMapCoordinate: ((GeoCoordinate) -> Void)? = nil
     var onOpenDayDetail: ((String) -> Void)? = nil
 
+    @State private var failedDownload: UUID?
+    @State private var retryDownload = 0
     @State private var selectedPhotoID: UUID
     @State private var showsChrome = true
     @State private var showLocationPicker = false
+    @State private var showTagEditor = false
     @State private var confirmDelete = false
 
     init(
@@ -629,17 +521,14 @@ struct DayPhotoViewerSheet: View {
     }
 
     private var visiblePhotos: [DayPhotoAttachment] {
-        if let albumPhotoIDs {
-            let byID = Dictionary(uniqueKeysWithValues: model.allMediaAttachments.map { ($0.id, $0) })
-            return albumPhotoIDs.compactMap { byID[$0] }
+        if let ids = albumPhotoIDs ?? scopedPhotoIDs {
+            return ids.compactMap { model.mediaAttachment(id: $0) }
         }
         guard let dayKey else { return model.allMediaAttachments }
-        let allOnDay = model.photos(forDayKey: dayKey)
-        guard let scopedPhotoIDs else { return allOnDay }
-        let idSet = Set(scopedPhotoIDs)
-        let filtered = allOnDay.filter { idSet.contains($0.id) }
-        return filtered.isEmpty ? allOnDay : filtered
+        return model.photos(forDayKey: dayKey)
     }
+
+    @State private var viewingLease: PairAssetStore.Lease?
 
     var body: some View {
         let photos = visiblePhotos
@@ -688,6 +577,24 @@ struct DayPhotoViewerSheet: View {
             }
         }
         .statusBarHidden(!showsChrome)
+        .onDisappear { viewingLease = nil; model.scheduleMediaTrim() }
+        .overlay(alignment: .bottom) {
+            if let currentPhoto, failedDownload == currentPhoto.id {
+                Button(OHText("ダウンロードを再試行", "重新下載")) { retryDownload += 1 }
+                    .buttonStyle(.borderedProminent)
+                    .padding(.bottom, 90)
+            }
+        }
+        .task(id: "\(currentPhoto?.id.uuidString ?? "")-\(retryDownload)") {
+            failedDownload = nil
+            viewingLease = currentPhoto.map { model.pinMedia($0) }
+            guard let currentPhoto else { return }
+            do {
+                _ = try await model.originalFile(for: currentPhoto)
+            } catch {
+                if !Task.isCancelled { failedDownload = currentPhoto.id }
+            }
+        }
         .onChange(of: currentPhoto?.id) { _, _ in
             if currentPhoto?.mediaKind == .video && !showsChrome {
                 withAnimation(.easeInOut(duration: 0.2)) {
@@ -696,12 +603,15 @@ struct DayPhotoViewerSheet: View {
             }
         }
         .confirmationDialog(
-            currentPhoto?.mediaKind == .video ? "この動画を削除しますか？" : "この写真を削除しますか？",
+            OHText("すべての日・予定・場所・ウィッシュからこの項目を削除しますか？", "要從所有日期、行程、地點和願望中刪除這個項目嗎？"),
             isPresented: $confirmDelete,
             titleVisibility: .visible
         ) {
             if let currentPhoto {
-                Button("削除する", role: .destructive) {
+                if let dayKey, model.canUnlinkDay(currentPhoto, day: dayKey) {
+                    Button(OHText("この日から外す", "從當天移除")) { model.unlinkDayPhoto(id: currentPhoto.id, day: dayKey) }
+                }
+                Button(OHText("すべての思い出から削除", "從所有回憶中刪除"), role: .destructive) {
                     let remaining = visiblePhotos.filter { $0.id != currentPhoto.id }
                     model.deleteDayPhoto(id: currentPhoto.id)
                     if let next = remaining.first {
@@ -711,19 +621,19 @@ struct DayPhotoViewerSheet: View {
                     }
                 }
             }
-            Button("キャンセル", role: .cancel) {}
+            Button(OHText("キャンセル", "取消"), role: .cancel) {}
         }
         .sheet(isPresented: $showLocationPicker) {
             if let currentPhoto {
                 PlaceTagPickerSheet(
-                    title: currentPhoto.coordinate == nil ? "場所を検索してつける" : "店舗・位置を調整",
+                    title: currentPhoto.coordinate == nil ? OHText("場所を検索してつける", "搜尋並加入地點") : OHText("店舗・位置を調整", "調整店家或位置"),
                     photosOnDay: model.photos(forDayKey: currentPhoto.dayKey),
                     existingPlaceTagsOnDay: model.placeTags(forDayKey: currentPhoto.dayKey),
                     requiresCoordinate: true,
                     allowsMediaAttachment: false,
                     initialCoordinate: currentPhoto.coordinate,
                     initialName: currentPhoto.locationName,
-                    submitButtonTitle: "保存"
+                    submitButtonTitle: OHText("保存", "儲存")
                 ) { result in
                     model.updateDayPhotoLocation(
                         id: currentPhoto.id,
@@ -732,6 +642,11 @@ struct DayPhotoViewerSheet: View {
                         placeTagID: result.selectedExistingPlaceTagID
                     )
                 }
+            }
+        }
+        .sheet(isPresented: $showTagEditor) {
+            if let currentPhoto {
+                PhotoTagEditorSheet(photoID: currentPhoto.id)
             }
         }
     }
@@ -783,7 +698,7 @@ struct DayPhotoViewerSheet: View {
                         dismiss()
                         onOpenDayDetail(currentPhoto.dayKey)
                     } label: {
-                        Text("この日の詳細")
+                        Text(OHText("この日の詳細", "當天詳情"))
                             .font(FoamFont.bold(12, relativeTo: .caption))
                             .foregroundStyle(.black)
                             .padding(.horizontal, 11)
@@ -817,6 +732,7 @@ struct DayPhotoViewerSheet: View {
 
             if let currentPhoto {
                 VStack(alignment: .leading, spacing: 10) {
+                    PhotoLibraryExportButton(photos: [currentPhoto]).foregroundStyle(.white)
                     if let capturedAt = currentPhoto.capturedAt {
                         Text(capturedAt.formatted(date: .abbreviated, time: .shortened))
                             .font(FoamFont.medium(12.5, relativeTo: .caption))
@@ -828,13 +744,50 @@ struct DayPhotoViewerSheet: View {
                             .foregroundStyle(.white)
                     }
 
+                    if !currentPhoto.tags.isEmpty {
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 6) {
+                                ForEach(currentPhoto.tags, id: \.self) { tag in
+                                    Button {
+                                        showTagEditor = true
+                                    } label: {
+                                        Text("#\(tag)")
+                                            .font(FoamFont.bold(12, relativeTo: .caption))
+                                            .foregroundStyle(.white)
+                                            .padding(.horizontal, 10)
+                                            .padding(.vertical, 5)
+                                            .background(Color.white.opacity(0.22), in: Capsule())
+                                            .overlay {
+                                                Capsule().strokeBorder(Color.white.opacity(0.35), lineWidth: 0.8)
+                                            }
+                                    }
+                                    .buttonStyle(.plain)
+                                }
+                            }
+                        }
+                    }
+
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 8) {
+                            Button {
+                                showTagEditor = true
+                            } label: {
+                                Label(currentPhoto.tags.isEmpty ? OHText("タグをつける", "加上標籤") : OHText("タグを編集", "編輯標籤"), systemImage: "tag.fill")
+                                    .font(FoamFont.bold(13, relativeTo: .caption))
+                                    .foregroundStyle(currentPhoto.tags.isEmpty ? FoamTheme.ink : .white)
+                                    .padding(.horizontal, 13)
+                                    .padding(.vertical, 8)
+                                    .background(
+                                        currentPhoto.tags.isEmpty ? Color.white : Color.white.opacity(0.24),
+                                        in: Capsule()
+                                    )
+                            }
+
                             if currentPhoto.coordinate == nil {
                                 Button {
                                     showLocationPicker = true
                                 } label: {
-                                    Label("場所を検索してつける", systemImage: "magnifyingglass")
+                                    Label(OHText("場所を検索してつける", "搜尋並加入地點"), systemImage: "magnifyingglass")
                                         .font(FoamFont.bold(13, relativeTo: .caption))
                                         .foregroundStyle(FoamTheme.ink)
                                         .padding(.horizontal, 14)
@@ -847,7 +800,7 @@ struct DayPhotoViewerSheet: View {
                                         dismiss()
                                         onFocusMapCoordinate(coord)
                                     } label: {
-                                        Label("地図で見る", systemImage: "map.fill")
+                                        Label(OHText("地図で見る", "在地圖上查看"), systemImage: "map.fill")
                                             .font(FoamFont.bold(13, relativeTo: .caption))
                                             .foregroundStyle(FoamTheme.ink)
                                             .padding(.horizontal, 13)
@@ -859,7 +812,7 @@ struct DayPhotoViewerSheet: View {
                                 Button {
                                     showLocationPicker = true
                                 } label: {
-                                    Label("店舗・位置を調整", systemImage: "mappin.and.ellipse")
+                                    Label(OHText("店舗・位置を調整", "調整店家或位置"), systemImage: "mappin.and.ellipse")
                                         .font(FoamFont.bold(13, relativeTo: .caption))
                                         .foregroundStyle(.white)
                                         .padding(.horizontal, 13)
@@ -875,7 +828,7 @@ struct DayPhotoViewerSheet: View {
                                         placeTagID: nil
                                     )
                                 } label: {
-                                    Text("外す")
+                                    Text(OHText("外す", "移除"))
                                         .font(FoamFont.bold(12.5, relativeTo: .caption))
                                         .foregroundStyle(.white.opacity(0.84))
                                         .padding(.horizontal, 10)
@@ -904,6 +857,7 @@ private struct DayVideoPlayerView: View {
     let item: DayPhotoAttachment
 
     @State private var player: AVPlayer?
+    @State private var playbackLease: PairAssetStore.Lease?
 
     var body: some View {
         let videoURL = model.dayVideoURL(id: item.id)
@@ -921,7 +875,7 @@ private struct DayVideoPlayerView: View {
                 VStack(spacing: 10) {
                     ProgressView()
                         .tint(.white)
-                    Text("動画を読み込み中…")
+                    Text(OHText("動画を読み込み中…", "正在載入影片⋯"))
                         .font(FoamFont.medium(13, relativeTo: .caption))
                         .foregroundStyle(.white.opacity(0.85))
                 }
@@ -931,6 +885,7 @@ private struct DayVideoPlayerView: View {
             if let newURL {
                 if (player?.currentItem?.asset as? AVURLAsset)?.url != newURL {
                     player?.pause()
+                    playbackLease = model.pinMedia(item)
                     player = AVPlayer(url: newURL)
                 }
             } else {
@@ -941,6 +896,7 @@ private struct DayVideoPlayerView: View {
         .onDisappear {
             player?.pause()
             player = nil
+            playbackLease = nil
         }
     }
 }
@@ -1061,7 +1017,7 @@ struct PlaceTagSelectionResult {
     let coordinate: GeoCoordinate?
     let selectedExistingPlaceTagID: UUID?
     let linkedExistingMediaIDs: Set<UUID>
-    let newlyPickedMedia: [PhotosPickerItem]
+    let newlyPickedMedia: [String]
 }
 
 private struct ResolvedPlaceCandidate: Identifiable, Sendable {
@@ -1104,7 +1060,7 @@ struct PlaceTagPickerSheet: View {
     @State private var didInteractWithMap = false
     @State private var isResolving = false
     @State private var linkedExistingMediaIDs: Set<UUID>
-    @State private var stagedPickerItems: [PhotosPickerItem] = []
+    @State private var stagedPickerItems: [String] = []
     @State private var lastFeatureSelectTime = Date.distantPast
     @State private var pendingRawTapTask: Task<Void, Never>?
     @State private var confirmDelete = false
@@ -1179,13 +1135,13 @@ struct PlaceTagPickerSheet: View {
     var body: some View {
         NavigationStack {
             List {
-                Section("スポット検索・表示名") {
+                Section(OHText("スポット検索・表示名", "搜尋地點與設定顯示名稱")) {
                     HStack(spacing: 8) {
                         HStack(spacing: 6) {
                             Image(systemName: "magnifyingglass")
                                 .font(.system(size: 14, weight: .semibold))
                                 .foregroundStyle(.secondary)
-                            TextField("店名・駅・スポット名を検索", text: $searchHelper.query)
+                            TextField(OHText("店名・駅・スポット名を検索", "搜尋店名、車站或景點"), text: $searchHelper.query)
                                 .textInputAutocapitalization(.never)
                                 .autocorrectionDisabled()
                                 .submitLabel(.search)
@@ -1208,7 +1164,7 @@ struct PlaceTagPickerSheet: View {
                                         .foregroundStyle(.secondary)
                                 }
                                 .buttonStyle(.plain)
-                                .accessibilityLabel("検索文字をクリア")
+                                .accessibilityLabel(OHText("検索文字をクリア", "清除搜尋文字"))
                             }
                         }
                         .padding(.horizontal, 10)
@@ -1221,7 +1177,7 @@ struct PlaceTagPickerSheet: View {
                         Button {
                             performExplicitSearch()
                         } label: {
-                            Text("検索")
+                            Text(OHText("検索", "搜尋"))
                                 .font(FoamFont.bold(13.5, relativeTo: .subheadline))
                                 .foregroundStyle(.white)
                                 .padding(.horizontal, 12)
@@ -1275,7 +1231,7 @@ struct PlaceTagPickerSheet: View {
                     }
 
                     HStack(spacing: 6) {
-                        TextField("表示する店名・場所名", text: Binding(
+                        TextField(OHText("表示する店名・場所名", "要顯示的店名或地點名稱"), text: Binding(
                             get: { placeName },
                             set: { newValue in
                                 placeName = newValue
@@ -1297,13 +1253,13 @@ struct PlaceTagPickerSheet: View {
                                     .foregroundStyle(.secondary)
                             }
                             .buttonStyle(.plain)
-                            .accessibilityLabel("表示名をクリア")
+                            .accessibilityLabel(OHText("表示名をクリア", "清除顯示名稱"))
                         }
                     }
                 }
 
                 if !allowsMediaAttachment && !existingPlaceTagsOnDay.isEmpty {
-                    Section("この日に登録した場所から選ぶ") {
+                    Section(OHText("この日に登録した場所から選ぶ", "從當天已新增的地點中選擇")) {
                         ScrollView(.horizontal, showsIndicators: false) {
                             HStack(spacing: 8) {
                                 ForEach(existingPlaceTagsOnDay) { tag in
@@ -1348,7 +1304,7 @@ struct PlaceTagPickerSheet: View {
 
                                     if let coord = selectedCoordinate, coord.isValid {
                                         Marker(
-                                            trimmedPlaceName.isEmpty ? "選択した場所" : trimmedPlaceName,
+                                            trimmedPlaceName.isEmpty ? OHText("選択した場所", "選取的地點") : trimmedPlaceName,
                                             coordinate: CLLocationCoordinate2D(latitude: coord.latitude, longitude: coord.longitude)
                                         )
                                         .tint(FoamTheme.warmAccent)
@@ -1417,16 +1373,16 @@ struct PlaceTagPickerSheet: View {
                             }
                             .buttonStyle(.plain)
                             .padding(10)
-                            .accessibilityLabel("現在地を表示")
+                            .accessibilityLabel(OHText("現在地を表示", "顯示目前位置"))
                         }
 
                         HStack {
-                            Text("店名アイコンまたは地図をタップして位置を合わせられます")
+                            Text(OHText("店名アイコンまたは地図をタップして位置を合わせられます", "點一下店家圖示或地圖即可調整位置"))
                                 .font(FoamFont.regular(11.5, relativeTo: .caption))
                                 .foregroundStyle(.secondary)
                             Spacer()
                             if selectedCoordinate != nil && !requiresCoordinate {
-                                Button("ピンを外す") {
+                                Button(OHText("ピンを外す", "移除圖釘")) {
                                     selectedCoordinate = nil
                                     selectedAddress = nil
                                     selectedMapFeature = nil
@@ -1455,7 +1411,7 @@ struct PlaceTagPickerSheet: View {
                                                 }
                                             } label: {
                                                 Label(
-                                                    photo.locationName ?? "写真の位置を使う",
+                                                    photo.locationName ?? OHText("写真の位置を使う", "使用照片的拍攝位置"),
                                                     systemImage: "photo.circle.fill"
                                                 )
                                                 .font(FoamFont.bold(12, relativeTo: .caption))
@@ -1472,11 +1428,11 @@ struct PlaceTagPickerSheet: View {
                     }
                     .listRowInsets(EdgeInsets(top: 8, leading: 12, bottom: 8, trailing: 12))
                 } header: {
-                    Text("地図でピンを合わせる\(requiresCoordinate ? "" : "（任意）")")
+                    Text(OHText("地図でピンを合わせる\(requiresCoordinate ? "" : "（任意）")", "在地圖上調整圖釘位置\(requiresCoordinate ? "" : "（選填）")"))
                 }
 
                 if allowsMediaAttachment {
-                    Section("この場所に写真・動画を紐づける（任意）") {
+                    Section(OHText("この場所に写真・動画を紐づける（任意）", "將照片和影片連結到這個地點（選填）")) {
                         if !photosOnDay.isEmpty {
                             ScrollView(.horizontal, showsIndicators: false) {
                                 HStack(spacing: 8) {
@@ -1521,15 +1477,12 @@ struct PlaceTagPickerSheet: View {
                         }
 
                         let stagedCount = stagedPickerItems.count
-                        PhotosPicker(
-                            selection: $stagedPickerItems,
-                            matching: .any(of: [.images, .videos])
-                        ) {
+                        MediaPickerButton(staged: $stagedPickerItems, destinationIDs: linkedExistingMediaIDs) {
                             HStack {
-                                Label("新しく写真・動画を選んで追加", systemImage: "photo.on.rectangle.angled")
+                                Label(OHText("新しく写真・動画を選んで追加", "選取並新增其他照片與影片"), systemImage: "photo.on.rectangle.angled")
                                 Spacer()
                                 if stagedCount > 0 {
-                                    Text("\(stagedCount)件")
+                                    Text(OHText("\(stagedCount)件", "\(stagedCount) 項"))
                                         .font(FoamFont.bold(13, relativeTo: .caption))
                                         .foregroundStyle(FoamTheme.warmAccent)
                                 }
@@ -1545,14 +1498,14 @@ struct PlaceTagPickerSheet: View {
                                 dismiss()
                                 onOpenOnMap(coord)
                             } label: {
-                                Label("地図で見る", systemImage: "map.fill")
+                                Label(OHText("地図で見る", "在地圖上查看"), systemImage: "map.fill")
                             }
                         }
                         if onDelete != nil {
                             Button(role: .destructive) {
                                 confirmDelete = true
                             } label: {
-                                Label("この場所を削除", systemImage: "trash")
+                                Label(OHText("この場所を削除", "刪除這個地點"), systemImage: "trash")
                             }
                         }
                     }
@@ -1563,22 +1516,22 @@ struct PlaceTagPickerSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    Button("閉じる") { dismiss() }
+                    Button(OHText("閉じる", "關閉")) { dismiss() }
                 }
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button(submitButtonTitle ?? (requiresCoordinate ? "設定" : "追加")) {
+                    Button(submitButtonTitle ?? (requiresCoordinate ? "設定" : OHText("追加", "新增"))) {
                         submit()
                     }
                     .font(FoamFont.bold(15, relativeTo: .body))
                     .disabled(!canSubmit || isResolving)
                 }
             }
-            .confirmationDialog("この場所タグを削除しますか？", isPresented: $confirmDelete, titleVisibility: .visible) {
-                Button("削除する", role: .destructive) {
+            .confirmationDialog(OHText("この場所タグを削除しますか？", "要刪除這個地點標籤嗎？"), isPresented: $confirmDelete, titleVisibility: .visible) {
+                Button(OHText("削除する", "刪除"), role: .destructive) {
                     onDelete?()
                     dismiss()
                 }
-                Button("キャンセル", role: .cancel) {}
+                Button(OHText("キャンセル", "取消"), role: .cancel) {}
             }
             .task {
                 if initialCoordinate == nil {
@@ -1822,6 +1775,298 @@ private final class PlaceSearchHelper: NSObject, MKLocalSearchCompleterDelegate 
     nonisolated func completer(_ completer: MKLocalSearchCompleter, didFailWithError error: any Error) {
         Task { @MainActor [weak self] in
             self?.suggestions = []
+        }
+    }
+}
+
+struct PhotoTagEditorSheet: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+
+    let photoID: UUID
+
+    @State private var selectedTags: [String] = []
+    @State private var draftTag: String = ""
+    @State private var hasLoadedInitial = false
+    @FocusState private var isInputFocused: Bool
+
+    private var photo: DayPhotoAttachment? {
+        model.mediaAttachment(id: photoID)
+    }
+
+    private var suggestedTags: [String] {
+        var seen = Set<String>()
+        var result: [String] = []
+        for candidate in model.allPhotoTags.map(\.tag) + AppModel.presetPhotoTags {
+            let key = candidate.folding(options: [.caseInsensitive, .widthInsensitive], locale: .current)
+            if seen.insert(key).inserted {
+                result.append(candidate)
+            }
+        }
+        return result
+    }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 18) {
+                    if let photo {
+                        HStack(spacing: 12) {
+                            Group {
+                                if let image = model.dayMediaThumbnail(for: photo) {
+                                    Image(uiImage: image)
+                                        .resizable()
+                                        .scaledToFill()
+                                } else {
+                                    Color.white.opacity(0.75)
+                                        .overlay {
+                                            Image(systemName: photo.mediaKind == .video ? "video.fill" : "photo")
+                                                .foregroundStyle(FoamTheme.ink.opacity(0.45))
+                                        }
+                                }
+                            }
+                            .frame(width: 56, height: 56)
+                            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                            .overlay {
+                                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                    .strokeBorder(Color.white, lineWidth: 1.5)
+                            }
+
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(MemoryMapPinBuilder.formattedDayTitle(photo.dayKey))
+                                    .font(FoamFont.bold(15, relativeTo: .headline))
+                                    .foregroundStyle(FoamTheme.ink)
+                                if let place = photo.locationName, !place.isEmpty {
+                                    Label(place, systemImage: "mappin.circle.fill")
+                                        .font(FoamFont.medium(12.5, relativeTo: .caption))
+                                        .foregroundStyle(FoamTheme.ink.opacity(0.70))
+                                        .lineLimit(1)
+                                } else {
+                                    Text(selectedTags.isEmpty ? OHText("任意のタグを追加できます", "可以自由新增標籤") : OHText("選択中のタグ \(selectedTags.count)件", "已選取 \(selectedTags.count) 個標籤"))
+                                        .font(FoamFont.medium(12.5, relativeTo: .caption))
+                                        .foregroundStyle(FoamTheme.ink.opacity(0.62))
+                                }
+                            }
+                            Spacer(minLength: 0)
+                        }
+                        .padding(12)
+                        .background(Color.white.opacity(0.84), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                        .overlay {
+                            RoundedRectangle(cornerRadius: 18, style: .continuous)
+                                .strokeBorder(Color.white, lineWidth: 1)
+                        }
+                    }
+
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text(OHText("新しいタグを追加", "新增標籤"))
+                            .font(FoamFont.bold(13.5, relativeTo: .subheadline))
+                            .foregroundStyle(FoamTheme.ink.opacity(0.76))
+
+                        HStack(spacing: 8) {
+                            TextField(OHText("タグを追加（例: ご飯、自炊）", "新增標籤（例如：美食、下廚）"), text: $draftTag)
+                                .font(FoamFont.medium(15, relativeTo: .body))
+                                .foregroundStyle(FoamTheme.ink)
+                                .submitLabel(.done)
+                                .focused($isInputFocused)
+                                .onSubmit {
+                                    addDraftTags()
+                                }
+                                .padding(.horizontal, 12)
+                                .padding(.vertical, 10)
+                                .background(Color.white.opacity(0.92), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                                .overlay {
+                                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                        .strokeBorder(Color.white, lineWidth: 1)
+                                }
+
+                            Button {
+                                addDraftTags()
+                            } label: {
+                                Text(OHText("追加", "新增"))
+                                    .font(FoamFont.bold(13.5, relativeTo: .subheadline))
+                                    .foregroundStyle(.white)
+                                    .padding(.horizontal, 14)
+                                    .padding(.vertical, 10)
+                                    .background(
+                                        draftTag.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                                            ? FoamTheme.ink.opacity(0.28)
+                                            : FoamTheme.ink,
+                                        in: Capsule()
+                                    )
+                            }
+                            .buttonStyle(.plain)
+                            .disabled(draftTag.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                        }
+                    }
+
+                    if !selectedTags.isEmpty {
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text(OHText("ついているタグ", "已加上的標籤"))
+                                .font(FoamFont.bold(13.5, relativeTo: .subheadline))
+                                .foregroundStyle(FoamTheme.ink.opacity(0.76))
+
+                            TagFlowLayout(spacing: 8) {
+                                ForEach(selectedTags, id: \.self) { tag in
+                                    Button {
+                                        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                                        selectedTags.removeAll { matchesTag($0, tag) }
+                                    } label: {
+                                        HStack(spacing: 5) {
+                                            Text("#\(tag)")
+                                            Image(systemName: "xmark.circle.fill")
+                                                .font(.system(size: 12))
+                                                .foregroundStyle(.white.opacity(0.84))
+                                        }
+                                        .font(FoamFont.bold(13, relativeTo: .caption))
+                                        .foregroundStyle(.white)
+                                        .padding(.horizontal, 12)
+                                        .padding(.vertical, 7)
+                                        .background(FoamTheme.warmAccent, in: Capsule())
+                                    }
+                                    .buttonStyle(.plain)
+                                }
+                            }
+                        }
+                    }
+
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text(OHText("候補からえらぶ", "從建議中選擇"))
+                            .font(FoamFont.bold(13.5, relativeTo: .subheadline))
+                            .foregroundStyle(FoamTheme.ink.opacity(0.76))
+
+                        TagFlowLayout(spacing: 8) {
+                            ForEach(suggestedTags, id: \.self) { tag in
+                                let isSelected = selectedTags.contains { matchesTag($0, tag) }
+                                Button {
+                                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                                    toggleTag(tag)
+                                } label: {
+                                    HStack(spacing: 5) {
+                                        Text("#\(tag)")
+                                        if isSelected {
+                                            Image(systemName: "checkmark")
+                                                .font(.system(size: 10.5, weight: .bold))
+                                        }
+                                    }
+                                    .font(FoamFont.bold(13, relativeTo: .caption))
+                                    .foregroundStyle(isSelected ? .white : FoamTheme.ink.opacity(0.84))
+                                    .padding(.horizontal, 12)
+                                    .padding(.vertical, 7)
+                                    .background(
+                                        Capsule()
+                                            .fill(isSelected ? FoamTheme.ink : Color.white.opacity(0.88))
+                                            .overlay {
+                                                if !isSelected {
+                                                    Capsule().strokeBorder(Color.white, lineWidth: 1)
+                                                }
+                                            }
+                                    )
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+                    }
+                }
+                .padding(18)
+            }
+            .background {
+                FoamTheme.sky(together: model.isTogetherNow)
+                    .ignoresSafeArea()
+            }
+            .navigationTitle(OHText("写真のタグ", "照片標籤"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(OHText("キャンセル", "取消")) {
+                        dismiss()
+                    }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(OHText("保存", "儲存")) {
+                        addDraftTags()
+                        model.updateDayPhotoTags(id: photoID, tags: selectedTags)
+                        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                        dismiss()
+                    }
+                    .fontWeight(.bold)
+                }
+            }
+            .onAppear {
+                guard !hasLoadedInitial else { return }
+                hasLoadedInitial = true
+                selectedTags = photo?.tags ?? []
+            }
+        }
+        .preferredColorScheme(.light)
+        .presentationDetents([.medium, .large])
+    }
+
+    private func addDraftTags() {
+        let parts = draftTag
+            .replacingOccurrences(of: "、", with: ",")
+            .split(separator: ",")
+            .map(String.init)
+        let incoming = DayPhotoAttachment.normalizedTags(parts)
+        guard !incoming.isEmpty else {
+            draftTag = ""
+            return
+        }
+        selectedTags = DayPhotoAttachment.normalizedTags(selectedTags + incoming)
+        draftTag = ""
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+    }
+
+    private func toggleTag(_ tag: String) {
+        if selectedTags.contains(where: { matchesTag($0, tag) }) {
+            selectedTags.removeAll { matchesTag($0, tag) }
+        } else {
+            selectedTags = DayPhotoAttachment.normalizedTags(selectedTags + [tag])
+        }
+    }
+
+    private func matchesTag(_ lhs: String, _ rhs: String) -> Bool {
+        lhs.folding(options: [.caseInsensitive, .widthInsensitive], locale: .current)
+            == rhs.folding(options: [.caseInsensitive, .widthInsensitive], locale: .current)
+    }
+}
+
+private struct TagFlowLayout: Layout {
+    var spacing: CGFloat = 8
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let maxWidth = proposal.width ?? 320
+        var x: CGFloat = 0
+        var y: CGFloat = 0
+        var rowHeight: CGFloat = 0
+
+        for view in subviews {
+            let size = view.sizeThatFits(.unspecified)
+            if x > 0 && x + size.width > maxWidth {
+                x = 0
+                y += rowHeight + spacing
+                rowHeight = 0
+            }
+            x += size.width + spacing
+            rowHeight = max(rowHeight, size.height)
+        }
+        return CGSize(width: maxWidth, height: y + rowHeight)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        var x = bounds.minX
+        var y = bounds.minY
+        var rowHeight: CGFloat = 0
+
+        for view in subviews {
+            let size = view.sizeThatFits(.unspecified)
+            if x > bounds.minX && x + size.width > bounds.maxX {
+                x = bounds.minX
+                y += rowHeight + spacing
+                rowHeight = 0
+            }
+            view.place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(size))
+            x += size.width + spacing
+            rowHeight = max(rowHeight, size.height)
         }
     }
 }

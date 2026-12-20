@@ -1,4 +1,5 @@
 import Foundation
+import OurHoursWidgetShared
 
 public enum BubbleExpression: String, Codable, Sendable, Equatable, Hashable, CaseIterable, Identifiable {
     case classic
@@ -24,24 +25,24 @@ public enum BubbleExpression: String, Codable, Sendable, Equatable, Hashable, Ca
 
     public var displayName: String {
         switch self {
-        case .classic: "おまかせ"
-        case .smile: "にこにこ"
-        case .sleepy: "すやすや"
-        case .winkLeft: "ウィンク"
-        case .squeezed: "ぎゅっ（><）"
-        case .catMouth: "ねこぐち"
-        case .starry: "きらきら"
-        case .pout: "ぷくー"
-        case .heartEyes: "めろめろ"
-        case .shy: "てれてれ"
-        case .relaxed: "ほっこり"
-        case .cool: "きりっ"
-        case .dreamy: "うっとり"
-        case .laughing: "わはは"
-        case .royalSparkle: "きらめき"
-        case .poppedSurprise: "びっくり！"
-        case .mischievous: "にやり"
-        case .partyPop: "わくわく！"
+        case .classic: coreText("おまかせ", "自動")
+        case .smile: coreText("にこにこ", "笑咪咪")
+        case .sleepy: coreText("すやすや", "睡得好甜")
+        case .winkLeft: coreText("ウィンク", "眨眼")
+        case .squeezed: coreText("ぎゅっ（><）", "瞇眼（><）")
+        case .catMouth: coreText("ねこぐち", "貓咪嘴")
+        case .starry: coreText("きらきら", "星星眼")
+        case .pout: coreText("ぷくー", "嘟嘴")
+        case .heartEyes: coreText("めろめろ", "愛心眼")
+        case .shy: coreText("てれてれ", "害羞")
+        case .relaxed: coreText("ほっこり", "暖洋洋")
+        case .cool: coreText("きりっ", "酷酷的")
+        case .dreamy: coreText("うっとり", "陶醉")
+        case .laughing: coreText("わはは", "哈哈大笑")
+        case .royalSparkle: coreText("きらめき", "閃閃發亮")
+        case .poppedSurprise: coreText("びっくり！", "嚇一跳！")
+        case .mischievous: coreText("にやり", "偷笑")
+        case .partyPop: coreText("わくわく！", "好期待！")
         }
     }
 }
@@ -58,12 +59,12 @@ public enum BubbleEars: String, Codable, Sendable, Equatable, Hashable, CaseIter
 
     public var displayName: String {
         switch self {
-        case .none: "なし"
-        case .catEars: "ねこ耳"
-        case .dogEars: "いぬ耳"
-        case .koalaEars: "コアラ耳"
-        case .bunnyEars: "うさぎ耳"
-        case .bearEars: "くま耳"
+        case .none: coreText("なし", "無")
+        case .catEars: coreText("ねこ耳", "貓耳")
+        case .dogEars: coreText("いぬ耳", "狗耳")
+        case .koalaEars: coreText("コアラ耳", "無尾熊耳朵")
+        case .bunnyEars: coreText("うさぎ耳", "兔耳")
+        case .bearEars: coreText("くま耳", "熊耳")
         }
     }
 }
@@ -93,35 +94,45 @@ public enum BubbleHeadwear: String, Codable, Sendable, Equatable, Hashable, Case
     case festivalMask
     case moonDango
     case countdownSpark
+    case nightCap
+    case explorerHat
+    case wishStarHairpin
+    case angelHalo
+    case royalCrownGem
 
     public var id: String { rawValue }
 
     public var displayName: String {
         switch self {
-        case .none: "なし"
-        case .ribbon: "リボン"
-        case .crown: "おうかん"
-        case .tiara: "ティアラ"
-        case .santaHat: "サンタ帽"
-        case .snowmanHat: "雪だるまバケツ"
-        case .flowerCrown: "花かんむり"
-        case .strawHat: "麦わら帽子"
-        case .beret: "ベレー帽"
-        case .heartHeadband: "ハートカチューシャ"
-        case .partyHat: "お誕生日ハット"
-        case .witchHat: "まじょ帽子"
-        case .newYearMikan: "かがみもちみかん"
-        case .oniHorns: "おにのツノ"
-        case .risingSunHeadband: "お祝いハチマキ"
-        case .peachBlossom: "ももの花かんざし"
-        case .jesterHat: "ピエロ帽"
-        case .easterEggHat: "イースターエッグ"
-        case .samuraiKabuto: "おりがみカブト"
-        case .frogRainHat: "かえるレイン帽"
-        case .tanabataStar: "おりひめ星飾り"
-        case .festivalMask: "お祭りきつね面"
-        case .moonDango: "お月見だんご"
-        case .countdownSpark: "年越しクラッカー"
+        case .none: coreText("なし", "無")
+        case .ribbon: coreText("リボン", "蝴蝶結")
+        case .crown: coreText("おうかん", "皇冠")
+        case .tiara: coreText("ティアラ", "小王冠")
+        case .santaHat: coreText("サンタ帽", "聖誕帽")
+        case .snowmanHat: coreText("雪だるまバケツ", "雪人水桶帽")
+        case .flowerCrown: coreText("花かんむり", "花冠")
+        case .strawHat: coreText("麦わら帽子", "草帽")
+        case .beret: coreText("ベレー帽", "貝雷帽")
+        case .heartHeadband: coreText("ハートカチューシャ", "愛心髮箍")
+        case .partyHat: coreText("お誕生日ハット", "生日派對帽")
+        case .witchHat: coreText("まじょ帽子", "女巫帽")
+        case .newYearMikan: coreText("かがみもちみかん", "鏡餅上的橘子")
+        case .oniHorns: coreText("おにのツノ", "小鬼角")
+        case .risingSunHeadband: coreText("お祝いハチマキ", "慶典頭巾")
+        case .peachBlossom: coreText("ももの花かんざし", "桃花髮簪")
+        case .jesterHat: coreText("ピエロ帽", "小丑帽")
+        case .easterEggHat: coreText("イースターエッグ", "復活節彩蛋")
+        case .samuraiKabuto: coreText("おりがみカブト", "摺紙武士頭盔")
+        case .frogRainHat: coreText("かえるレイン帽", "青蛙雨帽")
+        case .tanabataStar: coreText("おりひめ星飾り", "織女星髮飾")
+        case .festivalMask: coreText("お祭りきつね面", "祭典狐狸面具")
+        case .moonDango: coreText("お月見だんご", "賞月糰子")
+        case .countdownSpark: coreText("年越しクラッカー", "跨年禮炮")
+        case .nightCap: coreText("ナイトキャップ", "睡帽")
+        case .explorerHat: coreText("探検ハット", "探險帽")
+        case .wishStarHairpin: coreText("お星さまヘアピン", "星星髮夾")
+        case .angelHalo: coreText("エンジェルリング", "天使光環")
+        case .royalCrownGem: coreText("ロイヤルジュエル", "皇家寶石")
         }
     }
 }
@@ -142,26 +153,34 @@ public enum BubbleOutfit: String, Codable, Sendable, Equatable, Hashable, CaseIt
     case whiteDayTuxedo
     case raincoat
     case yukataCollar
+    case pajamaCollar
+    case cameraStrap
+    case angelWings
+    case velvetCape
 
     public var id: String { rawValue }
 
     public var displayName: String {
         switch self {
-        case .none: "なし"
-        case .bowTie: "ちょうネクタイ"
-        case .sailorCollar: "セーラー服"
-        case .scarf: "マフラー"
-        case .hoodie: "パーカー"
-        case .overalls: "オーバーオール"
-        case .ribbonDress: "フリルワンピ"
-        case .santaSuit: "サンタ服"
-        case .snowmanBody: "雪だるまコーデ"
-        case .kimonoCollar: "はれぎ"
-        case .halloweenCape: "おばけマント"
-        case .chocolateApron: "ショコラリボン"
-        case .whiteDayTuxedo: "タキシード"
-        case .raincoat: "レインコート"
-        case .yukataCollar: "ゆかた"
+        case .none: coreText("なし", "無")
+        case .bowTie: coreText("ちょうネクタイ", "領結")
+        case .sailorCollar: coreText("セーラー服", "水手服")
+        case .scarf: coreText("マフラー", "圍巾")
+        case .hoodie: coreText("パーカー", "連帽上衣")
+        case .overalls: coreText("オーバーオール", "吊帶褲")
+        case .ribbonDress: coreText("フリルワンピ", "荷葉邊洋裝")
+        case .santaSuit: coreText("サンタ服", "聖誕裝")
+        case .snowmanBody: coreText("雪だるまコーデ", "雪人裝")
+        case .kimonoCollar: coreText("はれぎ", "和服禮裝")
+        case .halloweenCape: coreText("おばけマント", "小幽靈披風")
+        case .chocolateApron: coreText("ショコラリボン", "巧克力緞帶")
+        case .whiteDayTuxedo: coreText("タキシード", "燕尾服")
+        case .raincoat: coreText("レインコート", "雨衣")
+        case .yukataCollar: coreText("ゆかた", "浴衣")
+        case .pajamaCollar: coreText("パジャマえり", "睡衣領")
+        case .cameraStrap: coreText("ミニカメラ", "迷你相機")
+        case .angelWings: coreText("えんじぇるの羽", "天使翅膀")
+        case .velvetCape: coreText("ベルベットマント", "天鵝絨披風")
         }
     }
 }
@@ -177,11 +196,11 @@ public enum BubbleEyebrows: String, Codable, Sendable, Equatable, Hashable, Case
 
     public var displayName: String {
         switch self {
-        case .none: "なし"
-        case .soft: "ふんわり眉"
-        case .thick: "太まゆ"
-        case .arched: "きりり眉"
-        case .worried: "たれ眉"
+        case .none: coreText("なし", "無")
+        case .soft: coreText("ふんわり眉", "柔和眉")
+        case .thick: coreText("太まゆ", "濃眉")
+        case .arched: coreText("きりり眉", "英氣眉")
+        case .worried: coreText("たれ眉", "八字眉")
         }
     }
 }
@@ -197,11 +216,11 @@ public enum BubbleFacialHair: String, Codable, Sendable, Equatable, Hashable, Ca
 
     public var displayName: String {
         switch self {
-        case .none: "なし"
-        case .catWhiskers: "ねこひげ"
-        case .gentlemanMustache: "ちょびひげ"
-        case .fullBeard: "ふわひげ"
-        case .santaBeard: "サンタひげ"
+        case .none: coreText("なし", "無")
+        case .catWhiskers: coreText("ねこひげ", "貓鬍鬚")
+        case .gentlemanMustache: coreText("ちょびひげ", "小鬍子")
+        case .fullBeard: coreText("ふわひげ", "蓬鬆大鬍子")
+        case .santaBeard: coreText("サンタひげ", "聖誕老公公的鬍子")
         }
     }
 }
@@ -214,18 +233,22 @@ public enum BubbleEyewear: String, Codable, Sendable, Equatable, Hashable, CaseI
     case sunglasses
     case starGlasses
     case grouchoGlasses
+    case pilotGoggles
+    case crystalMonocle
 
     public var id: String { rawValue }
 
     public var displayName: String {
         switch self {
-        case .none: "なし"
-        case .roundGlasses: "丸めがね"
-        case .squareGlasses: "スクエアめがね"
-        case .heartGlasses: "ハートめがね"
-        case .sunglasses: "サングラス"
-        case .starGlasses: "スターめがね"
-        case .grouchoGlasses: "ひげめがね"
+        case .none: coreText("なし", "無")
+        case .roundGlasses: coreText("丸めがね", "圓框眼鏡")
+        case .squareGlasses: coreText("スクエアめがね", "方框眼鏡")
+        case .heartGlasses: coreText("ハートめがね", "愛心眼鏡")
+        case .sunglasses: coreText("サングラス", "太陽眼鏡")
+        case .starGlasses: coreText("スターめがね", "星星眼鏡")
+        case .grouchoGlasses: coreText("ひげめがね", "鬍子眼鏡")
+        case .pilotGoggles: coreText("パイロットゴーグル", "飛行護目鏡")
+        case .crystalMonocle: coreText("クリスタルモノクル", "水晶單片眼鏡")
         }
     }
 }
@@ -241,11 +264,11 @@ public enum BubbleMole: String, Codable, Sendable, Equatable, Hashable, CaseIter
 
     public var displayName: String {
         switch self {
-        case .none: "なし"
-        case .underLeftEye: "泣きぼくろ（左）"
-        case .underRightEye: "泣きぼくろ（右）"
-        case .nearMouth: "口もとぼくろ"
-        case .cheek: "ほっぺぼくろ"
+        case .none: coreText("なし", "無")
+        case .underLeftEye: coreText("泣きぼくろ（左）", "淚痣（左）")
+        case .underRightEye: coreText("泣きぼくろ（右）", "淚痣（右）")
+        case .nearMouth: coreText("口もとぼくろ", "嘴角痣")
+        case .cheek: coreText("ほっぺぼくろ", "臉頰痣")
         }
     }
 }
@@ -263,23 +286,25 @@ public enum BubbleMakeup: String, Codable, Sendable, Equatable, Hashable, CaseIt
     case snowCrystals
     case pastelConfetti
     case spookyMoon
+    case diamondDust
 
     public var id: String { rawValue }
 
     public var displayName: String {
         switch self {
-        case .none: "なし"
-        case .rosyCheeks: "じゅわっとチーク"
-        case .freckles: "そばかす"
-        case .glitterTears: "うるうるラメ"
-        case .starStamps: "お星さまシール"
-        case .goldHighlighter: "きらめきハイライト"
-        case .milkyWayGlow: "あまのがわメイク"
-        case .heartStamps: "ハートシール"
-        case .sakuraPetals: "さくらチーク"
-        case .snowCrystals: "ゆき結晶ペイント"
-        case .pastelConfetti: "イースターペイント"
-        case .spookyMoon: "こあくまメイク"
+        case .none: coreText("なし", "無")
+        case .rosyCheeks: coreText("じゅわっとチーク", "粉嫩腮紅")
+        case .freckles: coreText("そばかす", "雀斑")
+        case .glitterTears: coreText("うるうるラメ", "水光亮片")
+        case .starStamps: coreText("お星さまシール", "星星貼紙")
+        case .goldHighlighter: coreText("きらめきハイライト", "亮澤妝")
+        case .milkyWayGlow: coreText("あまのがわメイク", "銀河妝")
+        case .heartStamps: coreText("ハートシール", "愛心貼紙")
+        case .sakuraPetals: coreText("さくらチーク", "櫻花腮紅")
+        case .snowCrystals: coreText("ゆき結晶ペイント", "雪花彩繪")
+        case .pastelConfetti: coreText("イースターペイント", "復活節彩繪")
+        case .spookyMoon: coreText("こあくまメイク", "小惡魔妝")
+        case .diamondDust: coreText("ダイヤダスト", "鑽石星塵")
         }
     }
 }
@@ -424,64 +449,6 @@ public struct BubbleDecorationLoadout: Codable, Sendable, Equatable, Hashable {
     }
 }
 
-/// Local-only visual customization applied when rendering the partner's bubble on this device.
-public struct PartnerBubbleDisplayOverride: Codable, Sendable, Equatable, Hashable {
-    public var color: BubbleColorTheme?
-    public var expression: BubbleExpression?
-    public var expressionRotationPool: [BubbleExpression]?
-    public var decorations: BubbleDecorationLoadout?
-
-    public static let none = PartnerBubbleDisplayOverride()
-
-    private enum CodingKeys: String, CodingKey {
-        case color
-        case expression
-        case expressionRotationPool
-        case decorations
-    }
-
-    public init(
-        color: BubbleColorTheme? = nil,
-        expression: BubbleExpression? = nil,
-        expressionRotationPool: [BubbleExpression]? = nil,
-        decorations: BubbleDecorationLoadout? = nil
-    ) {
-        self.color = color
-        self.expression = expression
-        if let expressionRotationPool {
-            var seen = Set<BubbleExpression>()
-            self.expressionRotationPool = expressionRotationPool.filter { seen.insert($0).inserted }
-        } else {
-            self.expressionRotationPool = nil
-        }
-        self.decorations = decorations
-    }
-
-    public init(from decoder: Decoder) throws {
-        let container = try decoder.container(keyedBy: CodingKeys.self)
-        color = try container.decodeIfPresent(String.self, forKey: .color)
-            .flatMap(BubbleColorTheme.init(rawValue:))
-        expression = try container.decodeIfPresent(String.self, forKey: .expression)
-            .flatMap(BubbleExpression.init(rawValue:))
-        if let rawPool = try container.decodeIfPresent([String].self, forKey: .expressionRotationPool) {
-            var seen = Set<BubbleExpression>()
-            expressionRotationPool = rawPool.compactMap(BubbleExpression.init(rawValue:)).filter {
-                seen.insert($0).inserted
-            }
-        } else {
-            expressionRotationPool = nil
-        }
-        decorations = try container.decodeIfPresent(BubbleDecorationLoadout.self, forKey: .decorations)
-    }
-
-    public var isEmpty: Bool {
-        color == nil
-            && expression == nil
-            && (expressionRotationPool == nil || expressionRotationPool?.isEmpty == true)
-            && (decorations == nil || decorations?.isEmpty == true)
-    }
-}
-
 public enum BubbleCustomizationCategory: String, Sendable, Equatable, Hashable, CaseIterable, Identifiable {
     case color
     case expression
@@ -498,16 +465,16 @@ public enum BubbleCustomizationCategory: String, Sendable, Equatable, Hashable, 
 
     public var displayName: String {
         switch self {
-        case .color: "色"
+        case .color: coreText("色", "顏色")
         case .expression: "表情"
-        case .makeup: "メイク"
-        case .ears: "耳"
-        case .headwear: "あたま"
-        case .outfit: "ふく"
-        case .eyebrows: "まゆげ"
-        case .facialHair: "ひげ"
-        case .eyewear: "めがね"
-        case .mole: "ほくろ"
+        case .makeup: coreText("メイク", "彩妝")
+        case .ears: coreText("耳", "耳朵")
+        case .headwear: coreText("あたま", "頭飾")
+        case .outfit: coreText("ふく", "服裝")
+        case .eyebrows: coreText("まゆげ", "眉毛")
+        case .facialHair: coreText("ひげ", "鬍鬚")
+        case .eyewear: coreText("めがね", "眼鏡")
+        case .mole: coreText("ほくろ", "痣")
         }
     }
 
@@ -560,73 +527,73 @@ public enum BubbleEventKind: String, Codable, Sendable, Equatable, Hashable, Cas
         case .summer: "夏"
         case .autumn: "秋"
         case .winter: "冬"
-        case .newYear: "お正月"
+        case .newYear: coreText("お正月", "新年")
         case .setsubun: "節分"
-        case .foundationDay: "建国記念の日"
-        case .valentinesDay: "バレンタイン"
-        case .hinamatsuri: "ひなまつり"
-        case .whiteDay: "ホワイトデー"
-        case .aprilFools: "エイプリルフール"
-        case .easter: "イースター"
-        case .childrensDay: "こどもの日"
-        case .rainySeason: "梅雨"
+        case .foundationDay: coreText("建国記念の日", "日本建國紀念日")
+        case .valentinesDay: coreText("バレンタイン", "情人節")
+        case .hinamatsuri: coreText("ひなまつり", "女兒節")
+        case .whiteDay: coreText("ホワイトデー", "白色情人節")
+        case .aprilFools: coreText("エイプリルフール", "愚人節")
+        case .easter: coreText("イースター", "復活節")
+        case .childrensDay: coreText("こどもの日", "兒童節")
+        case .rainySeason: coreText("梅雨", "梅雨季")
         case .tanabata: "七夕"
-        case .summerFestival: "夏祭り"
-        case .otsukimi: "お月見"
-        case .halloween: "ハロウィン"
-        case .christmas: "クリスマス"
-        case .newYearsEve: "大晦日"
-        case .myBirthday: "自分の誕生日"
-        case .partnerBirthday: "相手の誕生日"
-        case .anniversary: "記念日"
+        case .summerFestival: coreText("夏祭り", "夏日祭典")
+        case .otsukimi: coreText("お月見", "賞月")
+        case .halloween: coreText("ハロウィン", "萬聖節")
+        case .christmas: coreText("クリスマス", "聖誕節")
+        case .newYearsEve: coreText("大晦日", "跨年夜")
+        case .myBirthday: coreText("自分の誕生日", "我的生日")
+        case .partnerBirthday: coreText("相手の誕生日", "對方的生日")
+        case .anniversary: coreText("記念日", "紀念日")
         }
     }
 
     public var unlockConditionLabel: String {
         switch self {
-        case .spring: "春（3〜5月）"
-        case .summer: "夏（6〜8月）"
-        case .autumn: "秋（9〜11月）"
-        case .winter: "冬（12〜2月）"
-        case .newYear: "お正月（1/1〜7）"
-        case .setsubun: "節分（2/1〜3）"
-        case .foundationDay: "建国記念の日（2/11）"
-        case .valentinesDay: "バレンタイン（2/1〜14）"
-        case .hinamatsuri: "ひなまつり（3/1〜3）"
-        case .whiteDay: "ホワイトデー（3/1〜14）"
-        case .aprilFools: "エイプリルフール（4/1）"
-        case .easter: "イースター（春）"
-        case .childrensDay: "こどもの日（5/1〜5）"
-        case .rainySeason: "梅雨（6/10〜7/5）"
-        case .tanabata: "七夕（7/1〜7）"
-        case .summerFestival: "夏祭り（8/1〜20）"
-        case .otsukimi: "お月見（9/10〜30）"
-        case .halloween: "ハロウィン（10/15〜31）"
-        case .christmas: "クリスマス（12/1〜25）"
-        case .newYearsEve: "大晦日（12/31）"
-        case .myBirthday: "自分の誕生日"
-        case .partnerBirthday: "相手の誕生日"
-        case .anniversary: "記念日"
+        case .spring: coreText("春（3〜5月）", "春季（3～5 月）")
+        case .summer: coreText("夏（6〜8月）", "夏季（6～8 月）")
+        case .autumn: coreText("秋（9〜11月）", "秋季（9～11 月）")
+        case .winter: coreText("冬（12〜2月）", "冬季（12～2 月）")
+        case .newYear: coreText("お正月（1/1〜7）", "新年（1/1～1/7）")
+        case .setsubun: coreText("節分（2/1〜3）", "節分（2/1～2/3）")
+        case .foundationDay: coreText("建国記念の日（2/11）", "日本建國紀念日（2/11）")
+        case .valentinesDay: coreText("バレンタイン（2/1〜14）", "情人節（2/1～2/14）")
+        case .hinamatsuri: coreText("ひなまつり（3/1〜3）", "女兒節（3/1～3/3）")
+        case .whiteDay: coreText("ホワイトデー（3/1〜14）", "白色情人節（3/1～3/14）")
+        case .aprilFools: coreText("エイプリルフール（4/1）", "愚人節（4/1）")
+        case .easter: coreText("イースター（春）", "復活節（春季）")
+        case .childrensDay: coreText("こどもの日（5/1〜5）", "兒童節（5/1～5/5）")
+        case .rainySeason: coreText("梅雨（6/10〜7/5）", "梅雨季（6/10～7/5）")
+        case .tanabata: coreText("七夕（7/1〜7）", "七夕（7/1～7/7）")
+        case .summerFestival: coreText("夏祭り（8/1〜20）", "夏日祭典（8/1～8/20）")
+        case .otsukimi: coreText("お月見（9/10〜30）", "賞月（9/10～9/30）")
+        case .halloween: coreText("ハロウィン（10/15〜31）", "萬聖節（10/15～10/31）")
+        case .christmas: coreText("クリスマス（12/1〜25）", "聖誕節（12/1～12/25）")
+        case .newYearsEve: coreText("大晦日（12/31）", "跨年夜（12/31）")
+        case .myBirthday: coreText("自分の誕生日", "我的生日")
+        case .partnerBirthday: coreText("相手の誕生日", "對方的生日")
+        case .anniversary: coreText("記念日", "紀念日")
         }
     }
 
     public var hintText: String {
         switch self {
         case .spring, .summer, .autumn, .winter:
-            "\(unlockConditionLabel)の季節にアプリを開くか記録すると解放されます"
+            coreText("\(unlockConditionLabel)の季節にアプリを開くか記録すると解放されます", "在\(unlockConditionLabel)開啟 App 或留下紀錄即可解鎖")
         case .foundationDay, .aprilFools, .newYearsEve:
-            "\(unlockConditionLabel)にアプリを開くか記録すると解放されます"
+            coreText("\(unlockConditionLabel)にアプリを開くか記録すると解放されます", "在\(unlockConditionLabel)開啟 App 或留下紀錄即可解鎖")
         case .easter:
-            "イースターの時期（復活祭の前後）にアプリを開くか記録すると解放されます"
+            coreText("イースターの時期（復活祭の前後）にアプリを開くか記録すると解放されます", "在復活節前後開啟 App 或留下紀錄即可解鎖")
         case .newYear, .setsubun, .valentinesDay, .hinamatsuri, .whiteDay, .childrensDay,
                 .rainySeason, .tanabata, .summerFestival, .otsukimi, .halloween, .christmas:
-            "\(unlockConditionLabel)の期間中にアプリを開くか記録すると解放されます"
+            coreText("\(unlockConditionLabel)の期間中にアプリを開くか記録すると解放されます", "在\(unlockConditionLabel)期間開啟 App 或留下紀錄即可解鎖")
         case .myBirthday:
-            "設定した自分の誕生日を迎えると解放されます"
+            coreText("設定した自分の誕生日を迎えると解放されます", "到了你設定的生日就會解鎖")
         case .partnerBirthday:
-            "相手の誕生日を迎えると解放されます"
+            coreText("相手の誕生日を迎えると解放されます", "到了對方的生日就會解鎖")
         case .anniversary:
-            "設定した記念日を迎えると解放されます"
+            coreText("設定した記念日を迎えると解放されます", "到了你設定的紀念日就會解鎖")
         }
     }
 }
@@ -735,15 +702,23 @@ public enum BubbleUnlockRequirement: Sendable, Equatable, Hashable {
     case cumulativeHours(Int)
     case daysTogether(Int)
     case event(BubbleEventKind)
+    case mission(String)
+    case completedMissionCount(Int)
     case secretRapidPop
+    case plus
 
     public var requirementLabel: String {
         switch self {
-        case .starter: "最初から"
-        case let .cumulativeHours(hours): "累計 \(hours)時間"
-        case let .daysTogether(days): "\(days)日目"
+        case .starter: coreText("最初から", "預設")
+        case let .cumulativeHours(hours): coreText("累計 \(hours)時間", "累計 \(hours) 小時")
+        case let .daysTogether(days): coreText("\(days)日目", "第 \(days) 天")
         case let .event(eventKind): eventKind.unlockConditionLabel
-        case .secretRapidPop: "ひみつの条件"
+        case let .mission(id):
+            PairMissionCatalog.definition(for: id).map { coreText("ミッション「\($0.title)」", "任務「\($0.title)」") } ?? coreText("ミッション達成", "完成任務")
+        case let .completedMissionCount(count):
+            coreText("ミッション \(count)個達成", "完成 \(count) 個任務")
+        case .secretRapidPop: coreText("ひみつの条件", "隱藏條件")
+        case .plus: "Plus 限定"
         }
     }
 
@@ -754,6 +729,18 @@ public enum BubbleUnlockRequirement: Sendable, Equatable, Hashable {
 
     public var isEvent: Bool {
         if case .event = self { return true }
+        return false
+    }
+
+    public var isMission: Bool {
+        switch self {
+        case .mission, .completedMissionCount: return true
+        default: return false
+        }
+    }
+
+    public var isPlus: Bool {
+        if case .plus = self { return true }
         return false
     }
 }
@@ -819,6 +806,9 @@ public struct BubbleUnlockProgress: Sendable, Equatable {
     public let effectiveDays: Int
     public let hasDiscoveredSecretPop: Bool
     public let achievedEvents: Set<BubbleEventKind>
+    public let completedMissionIDs: Set<String>
+    public let missionFractions: [String: Double]
+    public let hasPlus: Bool
     public let unlockAllOverride: Bool
 
     public init(
@@ -826,12 +816,18 @@ public struct BubbleUnlockProgress: Sendable, Equatable {
         effectiveDays: Int,
         hasDiscoveredSecretPop: Bool,
         achievedEvents: Set<BubbleEventKind> = [],
+        completedMissionIDs: Set<String> = [],
+        missionFractions: [String: Double] = [:],
+        hasPlus: Bool = false,
         unlockAllOverride: Bool = false
     ) {
         self.cumulativeSeconds = max(0, cumulativeSeconds)
         self.effectiveDays = max(0, effectiveDays)
         self.hasDiscoveredSecretPop = hasDiscoveredSecretPop
         self.achievedEvents = achievedEvents
+        self.completedMissionIDs = completedMissionIDs
+        self.missionFractions = missionFractions
+        self.hasPlus = hasPlus
         self.unlockAllOverride = unlockAllOverride
     }
 
@@ -850,8 +846,14 @@ public struct BubbleUnlockProgress: Sendable, Equatable {
             return effectiveDays >= targetDays
         case let .event(eventKind):
             return achievedEvents.contains(eventKind)
+        case let .mission(missionID):
+            return completedMissionIDs.contains(missionID)
+        case let .completedMissionCount(count):
+            return completedMissionIDs.count >= count
         case .secretRapidPop:
             return hasDiscoveredSecretPop
+        case .plus:
+            return hasPlus
         }
     }
 
@@ -872,8 +874,17 @@ public struct BubbleUnlockProgress: Sendable, Equatable {
             return min(1.0, max(0.0, Double(effectiveDays) / Double(targetDays)))
         case let .event(eventKind):
             return achievedEvents.contains(eventKind) ? 1.0 : 0.0
+        case let .mission(missionID):
+            return completedMissionIDs.contains(missionID)
+                ? 1.0
+                : min(1.0, max(0.0, missionFractions[missionID] ?? 0.0))
+        case let .completedMissionCount(count):
+            guard count > 0 else { return 1.0 }
+            return min(1.0, max(0.0, Double(completedMissionIDs.count) / Double(count)))
         case .secretRapidPop:
             return hasDiscoveredSecretPop ? 1.0 : 0.0
+        case .plus:
+            return hasPlus ? 1.0 : 0.0
         }
     }
 
@@ -887,16 +898,26 @@ public struct BubbleUnlockProgress: Sendable, Equatable {
             let remHours = Int(remainingSeconds) / 3600
             let remMinutes = max(1, (Int(remainingSeconds) % 3600 + 59) / 60)
             if remHours > 0 {
-                return "あと約\(remHours)時間"
+                return coreText("あと約\(remHours)時間", "還差約 \(remHours) 小時")
             }
-            return "あと\(remMinutes)分"
+            return coreText("あと\(remMinutes)分", "還差 \(remMinutes) 分鐘")
         case let .daysTogether(targetDays):
             let remainingDays = max(1, targetDays - effectiveDays)
-            return "あと\(remainingDays)日"
+            return coreText("あと\(remainingDays)日", "還差 \(remainingDays) 天")
         case let .event(eventKind):
             return eventKind.hintText
+        case let .mission(missionID):
+            if let def = PairMissionCatalog.definition(for: missionID) {
+                return coreText("ミッション「\(def.title)」(\(def.subtitle))を達成すると解放されます", "完成「\(def.title)」任務（\(def.subtitle)）即可解鎖")
+            }
+            return coreText("対象ミッションを達成すると解放されます", "完成指定任務即可解鎖")
+        case let .completedMissionCount(count):
+            let remaining = max(1, count - completedMissionIDs.count)
+            return coreText("ミッションをあと\(remaining)個達成すると解放されます", "再完成 \(remaining) 個任務即可解鎖")
         case .secretRapidPop:
-            return "ホームのシャボン玉を素早く連打すると…？"
+            return coreText("ホームのシャボン玉を素早く連打すると…？", "試試看快速連點首頁的泡泡…？")
+        case .plus:
+            return coreText("OurHours Plus 限定アイテムです", "這是 OurHours Plus 專屬物品")
         }
     }
 
@@ -936,7 +957,12 @@ public enum BubbleUnlockCatalog {
             (.chocoMocha, .event(.valentinesDay)),
             (.crimsonDawn, .event(.foundationDay)),
             (.easterPastel, .event(.easter)),
-            (.milkyWay, .event(.tanabata))
+            (.milkyWay, .event(.tanabata)),
+            (.passportBlue, .mission("travel.world2")),
+            (.dreamyAurora, .mission("wishes.done10")),
+            (.roseQuartz, .plus),
+            (.midnightGalaxy, .plus),
+            (.pearlIridescent, .plus)
         ]
         for (color, req) in colorRequirements {
             items.append(BubbleUnlockItem(
@@ -1023,7 +1049,12 @@ public enum BubbleUnlockCatalog {
             (.tanabataStar, .event(.tanabata)),
             (.festivalMask, .event(.summerFestival)),
             (.moonDango, .event(.otsukimi)),
-            (.countdownSpark, .event(.newYearsEve))
+            (.countdownSpark, .event(.newYearsEve)),
+            (.nightCap, .mission("time.overnight1")),
+            (.explorerHat, .mission("travel.pref3")),
+            (.wishStarHairpin, .mission("wishes.done1")),
+            (.angelHalo, .plus),
+            (.royalCrownGem, .plus)
         ]
         for (hw, req) in headwearRequirements {
             items.append(BubbleUnlockItem(
@@ -1035,7 +1066,7 @@ public enum BubbleUnlockCatalog {
             ))
         }
 
-        // Outfits (none + 6 time/day + 8 event = 15)
+        // Outfits (none + 6 time/day + 8 event + 2 mission = 17)
         let outfitRequirements: [(BubbleOutfit, BubbleUnlockRequirement)] = [
             (.none, .starter),
             (.bowTie, .cumulativeHours(24)),
@@ -1051,7 +1082,11 @@ public enum BubbleUnlockCatalog {
             (.whiteDayTuxedo, .event(.whiteDay)),
             (.halloweenCape, .event(.halloween)),
             (.raincoat, .event(.rainySeason)),
-            (.yukataCollar, .event(.summerFestival))
+            (.yukataCollar, .event(.summerFestival)),
+            (.pajamaCollar, .mission("time.overnight10")),
+            (.cameraStrap, .mission("memories.photo30")),
+            (.angelWings, .plus),
+            (.velvetCape, .plus)
         ]
         for (outfit, req) in outfitRequirements {
             items.append(BubbleUnlockItem(
@@ -1099,7 +1134,7 @@ public enum BubbleUnlockCatalog {
             ))
         }
 
-        // Eyewear (none + 4 time/day + 2 event = 7)
+        // Eyewear (none + 4 time/day + 2 event + 1 mission = 8)
         let eyewearRequirements: [(BubbleEyewear, BubbleUnlockRequirement)] = [
             (.none, .starter),
             (.roundGlasses, .cumulativeHours(50)),
@@ -1107,7 +1142,9 @@ public enum BubbleUnlockCatalog {
             (.squareGlasses, .cumulativeHours(350)),
             (.sunglasses, .cumulativeHours(800)),
             (.starGlasses, .event(.partnerBirthday)),
-            (.grouchoGlasses, .event(.aprilFools))
+            (.grouchoGlasses, .event(.aprilFools)),
+            (.pilotGoggles, .mission("travel.pref10")),
+            (.crystalMonocle, .plus)
         ]
         for (eyewear, req) in eyewearRequirements {
             items.append(BubbleUnlockItem(
@@ -1150,7 +1187,8 @@ public enum BubbleUnlockCatalog {
             (.sakuraPetals, .event(.spring)),
             (.snowCrystals, .event(.winter)),
             (.pastelConfetti, .event(.easter)),
-            (.spookyMoon, .event(.halloween))
+            (.spookyMoon, .event(.halloween)),
+            (.diamondDust, .plus)
         ]
         for (makeup, req) in makeupRequirements {
             items.append(BubbleUnlockItem(

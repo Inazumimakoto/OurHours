@@ -28,14 +28,15 @@ enum BubbleDecorationRenderer {
 
     static func hasThemeAccents(_ theme: BubbleColorTheme) -> Bool {
         switch theme {
-        case .moonlight, .snowCrystal, .champagneGold, .auroraPrism, .easterPastel, .milkyWay:
+        case .moonlight, .snowCrystal, .champagneGold, .auroraPrism, .easterPastel, .milkyWay, .passportBlue, .dreamyAurora,
+             .roseQuartz, .midnightGalaxy, .pearlIridescent:
             return true
         default:
             return false
         }
     }
 
-    static func drawThemeAccents(in context: inout GraphicsContext, size: CGSize, theme: BubbleColorTheme) {
+    static func drawThemeAccents(in context: inout GraphicsContext, size: CGSize, theme: BubbleColorTheme, time: TimeInterval = 0) {
         let w = size.width
         let h = size.height
         switch theme {
@@ -93,72 +94,365 @@ enum BubbleDecorationRenderer {
             }
         case .milkyWay:
             let minDim = min(w, h)
-            var river = Path()
-            river.move(to: CGPoint(x: w * 0.04, y: h * 0.84))
-            river.addCurve(
-                to: CGPoint(x: w * 0.96, y: h * 0.16),
-                control1: CGPoint(x: w * 0.36, y: h * 0.72),
-                control2: CGPoint(x: w * 0.64, y: h * 0.28)
-            )
-            let nebulaShading: GraphicsContext.Shading = .linearGradient(
-                Gradient(colors: [
-                    Color(red: 0.44, green: 0.86, blue: 1.0).opacity(0.32),
-                    Color(red: 0.82, green: 0.68, blue: 1.0).opacity(0.36),
-                    Color(red: 1.0, green: 0.76, blue: 0.92).opacity(0.30),
-                    Color(red: 0.68, green: 0.94, blue: 1.0).opacity(0.34)
-                ]),
-                startPoint: CGPoint(x: 0, y: h),
-                endPoint: CGPoint(x: w, y: 0)
-            )
-            context.stroke(river, with: nebulaShading, style: StrokeStyle(lineWidth: minDim * 0.32, lineCap: .round))
-            context.stroke(river, with: .color(Color.white.opacity(0.22)), style: StrokeStyle(lineWidth: minDim * 0.16, lineCap: .round))
-            context.stroke(river, with: .color(Color(red: 0.88, green: 0.98, blue: 1.0).opacity(0.28)), style: StrokeStyle(lineWidth: minDim * 0.06, lineCap: .round))
-
-            let microDots: [(Double, Double, Double, Color)] = [
-                (0.14, 0.78, 0.018, .white),
-                (0.20, 0.71, 0.024, Color(red: 0.74, green: 0.96, blue: 1.0)),
-                (0.24, 0.81, 0.015, Color(red: 1.0, green: 0.94, blue: 0.70)),
-                (0.28, 0.68, 0.020, .white),
-                (0.32, 0.61, 0.014, Color(red: 1.0, green: 0.80, blue: 0.94)),
-                (0.37, 0.65, 0.022, .white),
-                (0.42, 0.56, 0.016, Color(red: 0.76, green: 0.95, blue: 1.0)),
-                (0.47, 0.49, 0.021, Color(red: 1.0, green: 0.95, blue: 0.72)),
-                (0.51, 0.55, 0.015, .white),
-                (0.56, 0.45, 0.023, Color(red: 0.86, green: 0.92, blue: 1.0)),
-                (0.61, 0.39, 0.014, Color(red: 1.0, green: 0.82, blue: 0.94)),
-                (0.66, 0.43, 0.019, .white),
-                (0.71, 0.33, 0.025, Color(red: 0.74, green: 0.96, blue: 1.0)),
-                (0.76, 0.27, 0.016, .white),
-                (0.81, 0.31, 0.020, Color(red: 1.0, green: 0.94, blue: 0.72)),
-                (0.87, 0.21, 0.017, .white),
-                (0.22, 0.30, 0.018, Color(red: 0.84, green: 0.94, blue: 1.0)),
-                (0.36, 0.24, 0.015, .white),
-                (0.74, 0.74, 0.020, Color(red: 1.0, green: 0.94, blue: 0.74)),
-                (0.60, 0.78, 0.015, .white)
+            // Very soft luminous haze behind the star river (no thick stroked spline)
+            let hazes: [(Double, Double, Double, Color)] = [
+                (0.28, 0.72, 0.30, Color(red: 0.56, green: 0.90, blue: 1.0)),
+                (0.52, 0.50, 0.34, Color(red: 0.80, green: 0.72, blue: 1.0)),
+                (0.74, 0.28, 0.28, Color(red: 0.98, green: 0.82, blue: 0.96))
             ]
-            for (px, py, pr, col) in microDots {
-                let r = minDim * pr
-                let dot = Path(ellipseIn: CGRect(x: w * px - r, y: h * py - r, width: r * 2, height: r * 2))
-                context.fill(dot, with: .color(col.opacity(0.92)))
+            for (hx, hy, hr, col) in hazes {
+                let rad = minDim * hr
+                let center = CGPoint(x: w * hx, y: h * hy)
+                let rect = CGRect(x: center.x - rad, y: center.y - rad, width: rad * 2, height: rad * 2)
+                context.fill(
+                    Path(ellipseIn: rect),
+                    with: .radialGradient(
+                        Gradient(colors: [col.opacity(0.20), col.opacity(0.06), .clear]),
+                        center: center,
+                        startRadius: 0,
+                        endRadius: rad
+                    )
+                )
             }
 
-            let sparkles: [(Double, Double, Double, Color)] = [
-                (0.18, 0.75, 0.052, .white),
-                (0.35, 0.58, 0.044, Color(red: 1.0, green: 0.96, blue: 0.72)),
-                (0.50, 0.46, 0.060, .white),
-                (0.64, 0.36, 0.042, Color(red: 0.76, green: 0.96, blue: 1.0)),
-                (0.80, 0.25, 0.056, .white),
-                (0.26, 0.32, 0.044, Color(red: 0.90, green: 0.97, blue: 1.0)),
-                (0.73, 0.72, 0.046, Color(red: 1.0, green: 0.95, blue: 0.74))
+            // Dense star cluster forming a diagonal Milky Way river (bottom-left -> top-right)
+            let riverStars: [(Double, Double, Double, Color, Double)] = [
+                // Dense inner core along the diagonal (y ≈ 1.0 - x)
+                (0.11, 0.84, 0.011, .white, 0.1),
+                (0.14, 0.81, 0.016, Color(red: 0.78, green: 0.96, blue: 1.0), 1.2),
+                (0.16, 0.86, 0.010, Color(red: 1.0, green: 0.95, blue: 0.76), 2.5),
+                (0.18, 0.76, 0.013, .white, 3.1),
+                (0.20, 0.80, 0.018, Color(red: 0.96, green: 0.84, blue: 1.0), 0.7),
+                (0.22, 0.73, 0.011, .white, 4.2),
+                (0.24, 0.77, 0.015, Color(red: 0.76, green: 0.95, blue: 1.0), 1.9),
+                (0.25, 0.70, 0.010, Color(red: 1.0, green: 0.84, blue: 0.94), 5.0),
+                (0.27, 0.74, 0.017, .white, 2.8),
+                (0.29, 0.68, 0.012, Color(red: 1.0, green: 0.95, blue: 0.74), 0.4),
+                (0.31, 0.72, 0.011, .white, 3.6),
+                (0.32, 0.64, 0.016, Color(red: 0.78, green: 0.96, blue: 1.0), 1.5),
+                (0.34, 0.67, 0.010, .white, 4.8),
+                (0.35, 0.61, 0.014, Color(red: 0.92, green: 0.86, blue: 1.0), 2.1),
+                (0.37, 0.65, 0.018, .white, 0.9),
+                (0.38, 0.57, 0.011, Color(red: 1.0, green: 0.94, blue: 0.74), 3.9),
+                (0.40, 0.61, 0.015, Color(red: 0.76, green: 0.95, blue: 1.0), 5.3),
+                (0.41, 0.54, 0.012, .white, 1.1),
+                (0.43, 0.58, 0.010, Color(red: 1.0, green: 0.82, blue: 0.94), 2.9),
+                (0.45, 0.52, 0.016, .white, 4.4),
+                (0.46, 0.56, 0.011, Color(red: 0.78, green: 0.96, blue: 1.0), 0.2),
+                (0.48, 0.48, 0.014, Color(red: 1.0, green: 0.95, blue: 0.76), 3.3),
+                (0.50, 0.53, 0.011, .white, 1.7),
+                (0.51, 0.45, 0.017, Color(red: 0.90, green: 0.86, blue: 1.0), 5.6),
+                (0.53, 0.49, 0.010, .white, 2.4),
+                (0.55, 0.43, 0.015, Color(red: 0.76, green: 0.95, blue: 1.0), 4.0),
+                (0.56, 0.47, 0.012, Color(red: 1.0, green: 0.84, blue: 0.94), 0.8),
+                (0.58, 0.40, 0.016, .white, 3.0),
+                (0.60, 0.44, 0.011, Color(red: 1.0, green: 0.95, blue: 0.74), 5.1),
+                (0.61, 0.36, 0.014, .white, 1.4),
+                (0.63, 0.40, 0.018, Color(red: 0.78, green: 0.96, blue: 1.0), 2.7),
+                (0.65, 0.33, 0.010, .white, 4.5),
+                (0.67, 0.37, 0.015, Color(red: 0.94, green: 0.84, blue: 1.0), 0.6),
+                (0.68, 0.30, 0.012, .white, 3.7),
+                (0.70, 0.34, 0.011, Color(red: 1.0, green: 0.94, blue: 0.74), 1.8),
+                (0.72, 0.27, 0.017, Color(red: 0.76, green: 0.95, blue: 1.0), 5.4),
+                (0.74, 0.31, 0.010, .white, 2.2),
+                (0.76, 0.24, 0.015, Color(red: 1.0, green: 0.84, blue: 0.94), 4.1),
+                (0.78, 0.28, 0.012, .white, 0.3),
+                (0.80, 0.21, 0.016, Color(red: 1.0, green: 0.95, blue: 0.76), 3.4),
+                (0.82, 0.25, 0.010, .white, 1.6),
+                (0.85, 0.18, 0.014, Color(red: 0.78, green: 0.96, blue: 1.0), 4.9),
+                (0.88, 0.21, 0.011, .white, 2.6),
+                // Mid-band shoulder stars for natural river width
+                (0.19, 0.67, 0.010, .white, 1.3),
+                (0.26, 0.82, 0.012, Color(red: 0.82, green: 0.95, blue: 1.0), 3.8),
+                (0.31, 0.56, 0.011, Color(red: 1.0, green: 0.94, blue: 0.78), 0.5),
+                (0.39, 0.71, 0.013, .white, 4.6),
+                (0.43, 0.45, 0.010, Color(red: 0.94, green: 0.86, blue: 1.0), 2.0),
+                (0.51, 0.62, 0.012, .white, 5.2),
+                (0.54, 0.34, 0.011, Color(red: 0.78, green: 0.96, blue: 1.0), 1.0),
+                (0.62, 0.50, 0.013, Color(red: 1.0, green: 0.86, blue: 0.94), 3.5),
+                (0.66, 0.23, 0.010, .white, 4.3),
+                (0.75, 0.40, 0.012, Color(red: 1.0, green: 0.94, blue: 0.74), 2.3),
+                (0.81, 0.34, 0.011, .white, 0.9),
+                // Sparse outer night-sky stars
+                (0.22, 0.32, 0.015, Color(red: 0.86, green: 0.95, blue: 1.0), 2.0),
+                (0.36, 0.24, 0.012, .white, 4.7),
+                (0.49, 0.20, 0.011, Color(red: 1.0, green: 0.95, blue: 0.76), 1.1),
+                (0.78, 0.74, 0.015, Color(red: 1.0, green: 0.94, blue: 0.76), 3.2),
+                (0.66, 0.80, 0.012, .white, 5.5),
+                (0.56, 0.84, 0.011, Color(red: 0.82, green: 0.94, blue: 1.0), 0.6)
             ]
-            for (px, py, pr, col) in sparkles {
+            for (px, py, pr, col, phase) in riverStars {
+                let twinkle = time == 0 ? 0.88 : (0.45 + 0.55 * (0.5 + 0.5 * sin(time * 3.4 + phase)))
+                let r = minDim * pr * (0.85 + 0.25 * twinkle)
+                let dot = Path(ellipseIn: CGRect(x: w * px - r, y: h * py - r, width: r * 2, height: r * 2))
+                context.fill(dot, with: .color(col.opacity(0.42 + 0.54 * twinkle)))
+            }
+
+            // Orihime & Hikoboshi + subtle river glints
+            let riverGlints: [(Double, Double, Double, Color, Double)] = [
+                (0.28, 0.72, 0.046, Color(red: 1.0, green: 0.88, blue: 0.94), 0.4),
+                (0.74, 0.28, 0.048, Color(red: 0.78, green: 0.96, blue: 1.0), 2.1),
+                (0.46, 0.52, 0.036, .white, 3.7),
+                (0.60, 0.39, 0.032, Color(red: 1.0, green: 0.95, blue: 0.74), 5.0)
+            ]
+            for (px, py, pr, col, phase) in riverGlints {
+                let twinkle = time == 0 ? 0.92 : (0.55 + 0.45 * (0.5 + 0.5 * sin(time * 2.8 + phase)))
                 drawFourPointSparkle(
                     in: &context,
                     center: CGPoint(x: w * px, y: h * py),
-                    radius: minDim * pr,
-                    color: col.opacity(0.95)
+                    radius: minDim * pr * (0.84 + 0.24 * twinkle),
+                    color: col.opacity(0.62 + 0.36 * twinkle)
                 )
             }
+        case .passportBlue:
+            let minDim = min(w, h)
+            let ring = Path(ellipseIn: CGRect(x: w * 0.12, y: h * 0.12, width: w * 0.76, height: h * 0.76))
+            context.stroke(
+                ring,
+                with: .color(Color.white.opacity(0.28)),
+                style: StrokeStyle(lineWidth: max(1.0, minDim * 0.015), dash: [3, 4])
+            )
+            drawFourPointSparkle(
+                in: &context,
+                center: CGPoint(x: w * 0.72, y: h * 0.28),
+                radius: minDim * 0.064,
+                color: Color(red: 1.0, green: 0.90, blue: 0.46).opacity(0.95)
+            )
+            drawFourPointSparkle(
+                in: &context,
+                center: CGPoint(x: w * 0.28, y: h * 0.72),
+                radius: minDim * 0.044,
+                color: Color.white.opacity(0.88)
+            )
+        case .dreamyAurora:
+            let minDim = min(w, h)
+            let drift = time == 0 ? 0.0 : sin(time * 1.1) * 0.06
+            let veilA = CGPoint(x: w * (0.30 + drift), y: h * (0.34 - drift * 0.6))
+            let radA = minDim * 0.38
+            context.fill(
+                Path(ellipseIn: CGRect(x: veilA.x - radA, y: veilA.y - radA, width: radA * 2, height: radA * 2)),
+                with: .radialGradient(
+                    Gradient(colors: [Color(red: 0.56, green: 0.96, blue: 0.88).opacity(0.42), .clear]),
+                    center: veilA,
+                    startRadius: 0,
+                    endRadius: radA
+                )
+            )
+            let veilB = CGPoint(x: w * (0.72 - drift), y: h * (0.70 + drift * 0.6))
+            let radB = minDim * 0.40
+            context.fill(
+                Path(ellipseIn: CGRect(x: veilB.x - radB, y: veilB.y - radB, width: radB * 2, height: radB * 2)),
+                with: .radialGradient(
+                    Gradient(colors: [Color(red: 1.0, green: 0.72, blue: 0.90).opacity(0.42), .clear]),
+                    center: veilB,
+                    startRadius: 0,
+                    endRadius: radB
+                )
+            )
+            let dots: [(Double, Double, Double, Color, Double)] = [
+                (0.24, 0.30, 0.015, .white, 0.3),
+                (0.68, 0.26, 0.016, Color(red: 1.0, green: 0.96, blue: 0.76), 1.9),
+                (0.76, 0.74, 0.015, .white, 3.4),
+                (0.32, 0.74, 0.013, Color(red: 0.82, green: 0.98, blue: 1.0), 4.8)
+            ]
+            for (px, py, pr, col, phase) in dots {
+                let twinkle = time == 0 ? 0.9 : (0.45 + 0.55 * (0.5 + 0.5 * sin(time * 3.0 + phase)))
+                let r = minDim * pr
+                context.fill(
+                    Path(ellipseIn: CGRect(x: w * px - r, y: h * py - r, width: r * 2, height: r * 2)),
+                    with: .color(col.opacity(0.48 + 0.46 * twinkle))
+                )
+            }
+            for (index, item) in [(0.74, 0.28, 0.044), (0.28, 0.72, 0.038)].enumerated() {
+                let (px, py, pr) = item
+                let twinkle = time == 0 ? 0.92 : (0.55 + 0.45 * (0.5 + 0.5 * sin(time * 2.6 + Double(index) * 2.2)))
+                drawFourPointSparkle(
+                    in: &context,
+                    center: CGPoint(x: w * px, y: h * py),
+                    radius: minDim * pr * (0.85 + 0.22 * twinkle),
+                    color: .white.opacity(0.65 + 0.33 * twinkle)
+                )
+            }
+        case .roseQuartz:
+            let minDim = min(w, h)
+            let shimmer = time == 0 ? 0.5 : (0.5 + 0.5 * sin(time * 1.6))
+            let glowA = CGPoint(x: w * 0.32, y: h * 0.30)
+            let radA = minDim * 0.36
+            context.fill(
+                Path(ellipseIn: CGRect(x: glowA.x - radA, y: glowA.y - radA, width: radA * 2, height: radA * 2)),
+                with: .radialGradient(
+                    Gradient(colors: [Color(red: 1.0, green: 0.95, blue: 0.84).opacity(0.42 + 0.16 * shimmer), .clear]),
+                    center: glowA,
+                    startRadius: 0,
+                    endRadius: radA
+                )
+            )
+            let glowB = CGPoint(x: w * 0.70, y: h * 0.72)
+            let radB = minDim * 0.38
+            context.fill(
+                Path(ellipseIn: CGRect(x: glowB.x - radB, y: glowB.y - radB, width: radB * 2, height: radB * 2)),
+                with: .radialGradient(
+                    Gradient(colors: [Color(red: 0.88, green: 0.70, blue: 1.0).opacity(0.32 + 0.14 * (1 - shimmer)), .clear]),
+                    center: glowB,
+                    startRadius: 0,
+                    endRadius: radB
+                )
+            )
+            // Soft diagonal quartz crystal light planes (delicate, static geometry with gentle shimmer)
+            var facetA = Path()
+            facetA.move(to: CGPoint(x: 0, y: h * 0.62))
+            facetA.addLine(to: CGPoint(x: w * 0.62, y: 0))
+            facetA.addLine(to: CGPoint(x: w * 0.78, y: 0))
+            facetA.addLine(to: CGPoint(x: 0, y: h * 0.78))
+            facetA.closeSubpath()
+            context.fill(facetA, with: .color(Color.white.opacity(0.12 + 0.08 * shimmer)))
+
+            var facetB = Path()
+            facetB.move(to: CGPoint(x: w * 0.24, y: h))
+            facetB.addLine(to: CGPoint(x: w, y: h * 0.24))
+            facetB.addLine(to: CGPoint(x: w, y: h * 0.37))
+            facetB.addLine(to: CGPoint(x: w * 0.37, y: h))
+            facetB.closeSubpath()
+            context.fill(facetB, with: .color(Color(red: 1.0, green: 0.95, blue: 0.82).opacity(0.12 + 0.08 * (1 - shimmer))))
+
+            let stars: [(Double, Double, Double, Color, Double)] = [
+                (0.76, 0.26, 0.044, .white, 0.2),
+                (0.24, 0.74, 0.038, Color(red: 1.0, green: 0.96, blue: 0.84), 2.1)
+            ]
+            for (px, py, pr, col, phase) in stars {
+                let twinkle = time == 0 ? 0.92 : (0.5 + 0.5 * (0.5 + 0.5 * sin(time * 2.8 + phase)))
+                drawFourPointSparkle(
+                    in: &context,
+                    center: CGPoint(x: w * px, y: h * py),
+                    radius: minDim * pr * (0.82 + 0.26 * twinkle),
+                    color: col.opacity(0.60 + 0.38 * twinkle)
+                )
+            }
+            for (px, py, pr, phase) in [(0.66, 0.78, 0.015, 1.0), (0.34, 0.22, 0.013, 3.2), (0.80, 0.62, 0.012, 4.7)] {
+                let twinkle = time == 0 ? 0.88 : (0.45 + 0.55 * (0.5 + 0.5 * sin(time * 3.4 + phase)))
+                let r = minDim * pr
+                context.fill(
+                    Path(ellipseIn: CGRect(x: w * px - r, y: h * py - r, width: r * 2, height: r * 2)),
+                    with: .color(Color.white.opacity(0.45 + 0.48 * twinkle))
+                )
+            }
+        case .midnightGalaxy:
+            let minDim = min(w, h)
+            let drift = time == 0 ? 0.0 : sin(time * 0.95) * 0.05
+            // Soft 2D nebula clouds (no thick bent spline)
+            let nebA = CGPoint(x: w * (0.34 + drift), y: h * (0.70 - drift * 0.5))
+            let radA = minDim * 0.38
+            context.fill(
+                Path(ellipseIn: CGRect(x: nebA.x - radA, y: nebA.y - radA, width: radA * 2, height: radA * 2)),
+                with: .radialGradient(
+                    Gradient(colors: [Color(red: 0.48, green: 0.88, blue: 1.0).opacity(0.36), Color(red: 0.58, green: 0.50, blue: 1.0).opacity(0.14), .clear]),
+                    center: nebA,
+                    startRadius: 0,
+                    endRadius: radA
+                )
+            )
+            let nebB = CGPoint(x: w * (0.70 - drift), y: h * (0.30 + drift * 0.5))
+            let radB = minDim * 0.34
+            context.fill(
+                Path(ellipseIn: CGRect(x: nebB.x - radB, y: nebB.y - radB, width: radB * 2, height: radB * 2)),
+                with: .radialGradient(
+                    Gradient(colors: [Color(red: 1.0, green: 0.62, blue: 0.88).opacity(0.32), Color(red: 0.68, green: 0.44, blue: 1.0).opacity(0.12), .clear]),
+                    center: nebB,
+                    startRadius: 0,
+                    endRadius: radB
+                )
+            )
+
+            // Delicate 2D crescent moon (top-right)
+            let moonCenter = CGPoint(x: w * 0.74, y: h * 0.24)
+            let moonR = minDim * 0.064
+            var moonPath = Path()
+            moonPath.addArc(center: moonCenter, radius: moonR, startAngle: .degrees(35), endAngle: .degrees(245), clockwise: false)
+            moonPath.addArc(
+                center: CGPoint(x: moonCenter.x + moonR * 0.42, y: moonCenter.y - moonR * 0.24),
+                radius: moonR * 0.82,
+                startAngle: .degrees(225),
+                endAngle: .degrees(55),
+                clockwise: true
+            )
+            moonPath.closeSubpath()
+            context.fill(moonPath, with: .color(Color(red: 1.0, green: 0.95, blue: 0.70).opacity(0.92)))
+
+            // Delicate twinkling stars
+            let dots: [(Double, Double, Double, Color, Double)] = [
+                (0.20, 0.30, 0.015, .white, 0.2),
+                (0.34, 0.22, 0.013, Color(red: 0.78, green: 0.92, blue: 1.0), 1.4),
+                (0.54, 0.16, 0.011, .white, 2.5),
+                (0.16, 0.54, 0.014, Color(red: 1.0, green: 0.92, blue: 0.72), 3.6),
+                (0.84, 0.46, 0.012, .white, 4.2),
+                (0.28, 0.76, 0.016, Color(red: 1.0, green: 0.82, blue: 0.94), 4.9),
+                (0.64, 0.82, 0.015, Color(red: 1.0, green: 0.95, blue: 0.72), 5.6),
+                (0.42, 0.86, 0.011, Color(red: 0.76, green: 0.94, blue: 1.0), 1.1),
+                (0.72, 0.72, 0.011, .white, 3.1)
+            ]
+            for (px, py, pr, col, phase) in dots {
+                let twinkle = time == 0 ? 0.90 : (0.38 + 0.62 * (0.5 + 0.5 * sin(time * 3.4 + phase)))
+                let r = minDim * pr * (0.85 + 0.24 * twinkle)
+                context.fill(
+                    Path(ellipseIn: CGRect(x: w * px - r, y: h * py - r, width: r * 2, height: r * 2)),
+                    with: .color(col.opacity(0.40 + 0.58 * twinkle))
+                )
+            }
+            let sparkles: [(Double, Double, Double, Color, Double)] = [
+                (0.24, 0.36, 0.044, Color(red: 1.0, green: 0.96, blue: 0.80), 0.3),
+                (0.78, 0.64, 0.042, Color(red: 0.82, green: 0.96, blue: 1.0), 2.2),
+                (0.44, 0.80, 0.034, .white, 4.1)
+            ]
+            for (px, py, pr, col, phase) in sparkles {
+                let twinkle = time == 0 ? 0.92 : (0.52 + 0.48 * (0.5 + 0.5 * sin(time * 2.8 + phase)))
+                drawFourPointSparkle(
+                    in: &context,
+                    center: CGPoint(x: w * px, y: h * py),
+                    radius: minDim * pr * (0.82 + 0.26 * twinkle),
+                    color: col.opacity(0.58 + 0.40 * twinkle)
+                )
+            }
+        case .pearlIridescent:
+            let minDim = min(w, h)
+            let drift = time == 0 ? 0.0 : sin(time * 1.25) * 0.06
+            let tintSpots: [(Double, Double, Double, Color)] = [
+                (0.28 + drift, 0.30, 0.36, Color(red: 0.56, green: 0.95, blue: 0.88)),
+                (0.74 - drift, 0.68, 0.38, Color(red: 1.0, green: 0.70, blue: 0.88)),
+                (0.72, 0.28 + drift * 0.8, 0.30, Color(red: 1.0, green: 0.94, blue: 0.66))
+            ]
+            for (px, py, pr, col) in tintSpots {
+                let center = CGPoint(x: w * px, y: h * py)
+                let rad = minDim * pr
+                context.fill(
+                    Path(ellipseIn: CGRect(x: center.x - rad, y: center.y - rad, width: rad * 2, height: rad * 2)),
+                    with: .radialGradient(
+                        Gradient(colors: [col.opacity(0.40), .clear]),
+                        center: center,
+                        startRadius: 0,
+                        endRadius: rad
+                    )
+                )
+            }
+            // Delicate pearl lower-left sheen arc
+            let pearlArc = Path { p in
+                p.addArc(center: CGPoint(x: w * 0.5, y: h * 0.5), radius: minDim * 0.38, startAngle: .degrees(78), endAngle: .degrees(158), clockwise: false)
+            }
+            context.stroke(pearlArc, with: .color(.white.opacity(0.56)), style: StrokeStyle(lineWidth: max(2.2, minDim * 0.044), lineCap: .round))
+            for (index, item) in [(0.76, 0.26, 0.044), (0.26, 0.72, 0.036)].enumerated() {
+                let (px, py, pr) = item
+                let twinkle = time == 0 ? 0.92 : (0.52 + 0.48 * (0.5 + 0.5 * sin(time * 2.9 + Double(index) * 2.1)))
+                drawFourPointSparkle(
+                    in: &context,
+                    center: CGPoint(x: w * px, y: h * py),
+                    radius: minDim * pr * (0.82 + 0.26 * twinkle),
+                    color: Color.white.opacity(0.62 + 0.36 * twinkle)
+                )
+            }
+            let dotR = minDim * 0.015
+            context.fill(
+                Path(ellipseIn: CGRect(x: w * 0.66 - dotR, y: h * 0.80 - dotR, width: dotR * 2, height: dotR * 2)),
+                with: .color(Color.white.opacity(0.88))
+            )
         default:
             break
         }
@@ -200,28 +494,159 @@ enum BubbleDecorationRenderer {
         }
     }
 
+    // MARK: - 2D Vector SVG Part Assets
+
+    static func backEarAssetName(for ears: BubbleEars) -> String? {
+        switch ears {
+        case .koalaEars: "BubblePart_ears_koala"
+        case .bearEars: "BubblePart_ears_bear"
+        case .dogEars: "BubblePart_ears_dog"
+        default: nil
+        }
+    }
+
+    static func backOutfitAssetName(for outfit: BubbleOutfit) -> String? {
+        switch outfit {
+        case .velvetCape: "BubblePart_outfit_velvetCape_back"
+        case .halloweenCape: "BubblePart_outfit_halloweenCape_back"
+        default: nil
+        }
+    }
+
+    static func usesBackAngelWings(_ outfit: BubbleOutfit) -> Bool {
+        outfit == .angelWings
+    }
+
+    static func faceMakeupAssetName(for makeup: BubbleMakeup) -> String? {
+        switch makeup {
+        case .none: nil
+        case .rosyCheeks: "BubblePart_makeup_rosyCheeks"
+        case .freckles: "BubblePart_makeup_freckles"
+        case .glitterTears: "BubblePart_makeup_glitterTears"
+        case .starStamps: "BubblePart_makeup_starStamps"
+        case .goldHighlighter: "BubblePart_makeup_goldHighlighter"
+        case .milkyWayGlow: "BubblePart_makeup_milkyWayGlow"
+        case .heartStamps: "BubblePart_makeup_heartStamps"
+        case .sakuraPetals: "BubblePart_makeup_sakuraPetals"
+        case .snowCrystals: "BubblePart_makeup_snowCrystals"
+        case .pastelConfetti: "BubblePart_makeup_pastelConfetti"
+        case .spookyMoon: "BubblePart_makeup_spookyMoon"
+        case .diamondDust: "BubblePart_makeup_diamondDust"
+        }
+    }
+
+    static func frontEyewearAssetName(for eyewear: BubbleEyewear) -> String? {
+        switch eyewear {
+        case .none: nil
+        case .roundGlasses: "BubblePart_eyewear_roundGlasses"
+        case .squareGlasses: "BubblePart_eyewear_squareGlasses"
+        case .heartGlasses: "BubblePart_eyewear_heartGlasses"
+        case .sunglasses: "BubblePart_eyewear_sunglasses"
+        case .starGlasses: "BubblePart_eyewear_starGlasses"
+        case .grouchoGlasses: "BubblePart_eyewear_grouchoGlasses"
+        case .pilotGoggles: "BubblePart_eyewear_pilotGoggles"
+        case .crystalMonocle: "BubblePart_eyewear_crystalMonocle"
+        }
+    }
+
+    static func frontOutfitAssetName(for outfit: BubbleOutfit) -> String? {
+        switch outfit {
+        case .none, .angelWings: nil
+        case .bowTie: "BubblePart_outfit_bowTie"
+        case .sailorCollar: "BubblePart_outfit_sailorCollar"
+        case .scarf: "BubblePart_outfit_scarf"
+        case .hoodie: "BubblePart_outfit_hoodie"
+        case .overalls: "BubblePart_outfit_overalls"
+        case .ribbonDress: "BubblePart_outfit_ribbonDress"
+        case .santaSuit: "BubblePart_outfit_santaSuit"
+        case .snowmanBody: "BubblePart_outfit_snowmanBody"
+        case .kimonoCollar: "BubblePart_outfit_kimonoCollar"
+        case .halloweenCape: "BubblePart_outfit_halloweenCape_front"
+        case .chocolateApron: "BubblePart_outfit_chocolateApron"
+        case .whiteDayTuxedo: "BubblePart_outfit_whiteDayTuxedo"
+        case .raincoat: "BubblePart_outfit_raincoat"
+        case .yukataCollar: "BubblePart_outfit_yukataCollar"
+        case .pajamaCollar: "BubblePart_outfit_pajamaCollar"
+        case .cameraStrap: "BubblePart_outfit_cameraStrap"
+        case .velvetCape: "BubblePart_outfit_velvetCape_front"
+        }
+    }
+
+    static func frontHeadwearAssetName(for headwear: BubbleHeadwear) -> String? {
+        switch headwear {
+        case .none: nil
+        case .ribbon: "BubblePart_headwear_ribbon"
+        case .crown: "BubblePart_headwear_crown"
+        case .tiara: "BubblePart_headwear_tiara"
+        case .santaHat: "BubblePart_headwear_santaHat"
+        case .snowmanHat: "BubblePart_headwear_snowmanHat"
+        case .flowerCrown: "BubblePart_headwear_flowerCrown"
+        case .strawHat: "BubblePart_headwear_strawHat"
+        case .beret: "BubblePart_headwear_beret"
+        case .heartHeadband: "BubblePart_headwear_heartHeadband"
+        case .partyHat: "BubblePart_headwear_partyHat"
+        case .witchHat: "BubblePart_headwear_witchHat"
+        case .newYearMikan: "BubblePart_headwear_newYearMikan"
+        case .oniHorns: "BubblePart_headwear_oniHorns"
+        case .risingSunHeadband: "BubblePart_headwear_risingSunHeadband"
+        case .peachBlossom: "BubblePart_headwear_peachBlossom"
+        case .jesterHat: "BubblePart_headwear_jesterHat"
+        case .easterEggHat: "BubblePart_headwear_easterEggHat"
+        case .samuraiKabuto: "BubblePart_headwear_samuraiKabuto"
+        case .frogRainHat: "BubblePart_headwear_frogRainHat"
+        case .tanabataStar: "BubblePart_headwear_tanabataStar"
+        case .festivalMask: "BubblePart_headwear_festivalMask"
+        case .moonDango: "BubblePart_headwear_moonDango"
+        case .countdownSpark: "BubblePart_headwear_countdownSpark"
+        case .nightCap: "BubblePart_headwear_nightCap"
+        case .explorerHat: "BubblePart_headwear_explorerHat"
+        case .wishStarHairpin: "BubblePart_headwear_wishStarHairpin"
+        case .angelHalo: "BubblePart_headwear_angelHalo"
+        case .royalCrownGem: "BubblePart_headwear_royalCrownGem"
+        }
+    }
+
+    static func hasBackCanvasDecorations(_ loadout: BubbleDecorationLoadout) -> Bool {
+        let hasCanvasEar = loadout.ears != .none && backEarAssetName(for: loadout.ears) == nil
+        let hasCanvasBackOutfit = loadout.outfit == .halloweenCape && backOutfitAssetName(for: loadout.outfit) == nil
+        return hasCanvasEar || hasCanvasBackOutfit
+    }
+
+    static func hasFrontCanvasDecorations(_ loadout: BubbleDecorationLoadout) -> Bool {
+        let hasCanvasEyewear = loadout.eyewear != .none && frontEyewearAssetName(for: loadout.eyewear) == nil
+        let hasCanvasOutfit = loadout.outfit != .none
+            && !usesBackAngelWings(loadout.outfit)
+            && frontOutfitAssetName(for: loadout.outfit) == nil
+        let hasCanvasHeadwear = loadout.headwear != .none && frontHeadwearAssetName(for: loadout.headwear) == nil
+        return hasCanvasEyewear || hasCanvasOutfit || hasCanvasHeadwear
+    }
+
     static func drawBackDecorations(
         in context: inout GraphicsContext,
         loadout: BubbleDecorationLoadout,
         tintColor: Color,
-        deepTintColor: Color
+        deepTintColor: Color,
+        time: TimeInterval = 0
     ) {
-        switch loadout.ears {
-        case .none:
-            break
-        case .catEars:
-            drawCatEars(in: &context, tintColor: tintColor, deepTintColor: deepTintColor)
-        case .dogEars:
-            drawDogEars(in: &context)
-        case .koalaEars:
-            drawKoalaEars(in: &context)
-        case .bunnyEars:
-            drawBunnyEars(in: &context, tintColor: tintColor, deepTintColor: deepTintColor)
-        case .bearEars:
-            drawBearEars(in: &context)
+        let _ = time
+        if backEarAssetName(for: loadout.ears) == nil {
+            switch loadout.ears {
+            case .none:
+                break
+            case .catEars:
+                drawCatEars(in: &context, tintColor: tintColor, deepTintColor: deepTintColor)
+            case .dogEars:
+                drawDogEars(in: &context)
+            case .koalaEars:
+                drawKoalaEars(in: &context)
+            case .bunnyEars:
+                drawBunnyEars(in: &context, tintColor: tintColor, deepTintColor: deepTintColor)
+            case .bearEars:
+                drawBearEars(in: &context)
+            }
         }
 
-        if loadout.outfit == .halloweenCape {
+        if loadout.outfit == .halloweenCape, backOutfitAssetName(for: loadout.outfit) == nil {
             var cloak = Path()
             cloak.move(to: CGPoint(x: 24, y: 92))
             cloak.addQuadCurve(to: CGPoint(x: 16, y: 123), control: CGPoint(x: 14, y: 110))
@@ -240,7 +665,8 @@ enum BubbleDecorationRenderer {
         classicEyeMode: MascotResolvedEyeMode,
         blinkClosed: Bool,
         loadout: BubbleDecorationLoadout,
-        popFaceMode: MascotPopFaceMode?
+        popFaceMode: MascotPopFaceMode?,
+        time: TimeInterval = 0
     ) {
         if let popFaceMode {
             switch popFaceMode {
@@ -258,7 +684,7 @@ enum BubbleDecorationRenderer {
         default: 0.28
         }
         drawBlush(in: &context, opacity: blushAlpha, showShyLines: expression == .shy)
-        drawMakeup(in: &context, makeup: loadout.makeup)
+        drawMakeup(in: &context, makeup: loadout.makeup, time: time)
 
         if blinkClosed && shouldBlink(for: expression) {
             for x in [46.0, 81.0] {
@@ -362,10 +788,16 @@ enum BubbleDecorationRenderer {
         drawFaceAccessories(in: &context, loadout: loadout)
     }
 
-    static func drawFrontDecorations(in context: inout GraphicsContext, loadout: BubbleDecorationLoadout) {
-        drawEyewear(in: &context, eyewear: loadout.eyewear)
-        drawOutfit(in: &context, outfit: loadout.outfit)
-        drawHeadwear(in: &context, headwear: loadout.headwear)
+    static func drawFrontDecorations(in context: inout GraphicsContext, loadout: BubbleDecorationLoadout, time: TimeInterval = 0) {
+        if frontEyewearAssetName(for: loadout.eyewear) == nil {
+            drawEyewear(in: &context, eyewear: loadout.eyewear, time: time)
+        }
+        if !usesBackAngelWings(loadout.outfit), frontOutfitAssetName(for: loadout.outfit) == nil {
+            drawOutfit(in: &context, outfit: loadout.outfit, time: time)
+        }
+        if frontHeadwearAssetName(for: loadout.headwear) == nil {
+            drawHeadwear(in: &context, headwear: loadout.headwear, time: time)
+        }
     }
 
     // MARK: - Pop Faces (IMG_7093.JPG)
@@ -446,7 +878,10 @@ enum BubbleDecorationRenderer {
         }
     }
 
-    private static func drawMakeup(in context: inout GraphicsContext, makeup: BubbleMakeup) {
+    private static func drawMakeup(in context: inout GraphicsContext, makeup: BubbleMakeup, time: TimeInterval = 0) {
+        if faceMakeupAssetName(for: makeup) != nil {
+            return
+        }
         switch makeup {
         case .none:
             return
@@ -490,12 +925,13 @@ enum BubbleDecorationRenderer {
         case .glitterTears:
             let aqua = Color(red: 0.56, green: 0.90, blue: 1.0)
             let rose = Color(red: 1.0, green: 0.72, blue: 0.88)
-            for cx in [46.0, 81.0] {
-                drawFourPointSparkle(in: &context, center: CGPoint(x: cx, y: 67.8), radius: 3.4, color: .white.opacity(0.95))
+            for (idx, cx) in [46.0, 81.0].enumerated() {
+                let pulse = time == 0 ? 1.0 : (0.55 + 0.45 * (0.5 + 0.5 * sin(time * 3.8 + Double(idx) * 1.9)))
+                drawFourPointSparkle(in: &context, center: CGPoint(x: cx, y: 67.8), radius: 3.4 * (0.8 + 0.35 * pulse), color: .white.opacity(0.55 + 0.42 * pulse))
                 let dropA = Path(ellipseIn: CGRect(x: cx - 5.2, y: 68.5, width: 2.8, height: 3.6))
-                context.fill(dropA, with: .color(aqua.opacity(0.88)))
+                context.fill(dropA, with: .color(aqua.opacity(0.60 + 0.32 * pulse)))
                 let dropB = Path(ellipseIn: CGRect(x: cx + 2.8, y: 69.5, width: 2.4, height: 3.0))
-                context.fill(dropB, with: .color(rose.opacity(0.88)))
+                context.fill(dropB, with: .color(rose.opacity(0.60 + 0.32 * pulse)))
             }
 
         case .starStamps:
@@ -629,6 +1065,24 @@ enum BubbleDecorationRenderer {
                 radius: 4.0,
                 color: Color(red: 0.62, green: 0.36, blue: 0.90).opacity(0.90)
             )
+        case .diamondDust:
+            if faceMakeupAssetName(for: .diamondDust) != nil {
+                return
+            }
+            let facets: [(Double, Double, Double, Color, Double)] = [
+                (31.5, 67.5, 4.4, .white, 0.0),
+                (37.5, 72.0, 3.2, Color(red: 0.66, green: 0.94, blue: 1.0), 1.4),
+                (42.0, 66.0, 2.6, Color(red: 1.0, green: 0.82, blue: 0.94), 2.8),
+                (96.5, 67.5, 4.4, .white, 0.7),
+                (90.5, 72.0, 3.2, Color(red: 0.66, green: 0.94, blue: 1.0), 2.1),
+                (86.0, 66.0, 2.6, Color(red: 1.0, green: 0.82, blue: 0.94), 3.6)
+            ]
+            for (x, y, r, col, phase) in facets {
+                let pulse = time == 0 ? 1.0 : (0.35 + 0.65 * (0.5 + 0.5 * sin(time * 4.2 + phase)))
+                let glow = Path(ellipseIn: CGRect(x: x - r * 1.1, y: y - r * 1.1, width: r * 2.2, height: r * 2.2))
+                context.fill(glow, with: .color(col.opacity(0.22 * pulse)))
+                drawFourPointSparkle(in: &context, center: CGPoint(x: x, y: y), radius: r * (0.65 + 0.48 * pulse), color: col.opacity(0.45 + 0.55 * pulse))
+            }
         }
     }
 
@@ -925,7 +1379,7 @@ enum BubbleDecorationRenderer {
 
     // MARK: - Eyewear
 
-    private static func drawEyewear(in context: inout GraphicsContext, eyewear: BubbleEyewear) {
+    private static func drawEyewear(in context: inout GraphicsContext, eyewear: BubbleEyewear, time: TimeInterval = 0) {
         switch eyewear {
         case .none:
             return
@@ -1018,6 +1472,57 @@ enum BubbleDecorationRenderer {
             stache.addQuadCurve(to: CGPoint(x: 49.0, y: 71.5), control: CGPoint(x: 56.5, y: 75.5))
             stache.closeSubpath()
             context.fill(stache, with: .color(frameDark))
+        case .pilotGoggles:
+            let brassStroke = Color(red: 0.56, green: 0.36, blue: 0.14)
+            let brassFill = Color(red: 0.88, green: 0.68, blue: 0.30)
+            let leather = Color(red: 0.44, green: 0.25, blue: 0.16)
+            for (x, side) in [(45.5, -1.0), (81.5, 1.0)] {
+                let strap = Path(roundedRect: CGRect(x: side < 0 ? x - 17.0 : x + 11.0, y: 54.0, width: 6.5, height: 6.5), cornerRadius: 2.0)
+                context.fill(strap, with: .color(leather))
+                let outer = Path(ellipseIn: CGRect(x: x - 13.5, y: 46.5, width: 27.0, height: 21.5))
+                context.fill(
+                    outer,
+                    with: .linearGradient(
+                        Gradient(colors: [Color(red: 0.54, green: 0.86, blue: 1.0).opacity(0.62), Color(red: 0.30, green: 0.62, blue: 0.94).opacity(0.45)]),
+                        startPoint: CGPoint(x: x - 12, y: 47),
+                        endPoint: CGPoint(x: x + 12, y: 68)
+                    )
+                )
+                context.stroke(outer, with: .color(brassStroke), style: StrokeStyle(lineWidth: 3.4))
+                context.stroke(outer, with: .color(brassFill), style: StrokeStyle(lineWidth: 1.8))
+                drawLensGlint(in: &context, centerX: x, centerY: 57.0)
+            }
+            var bridge = Path()
+            bridge.move(to: CGPoint(x: 58.5, y: 56.5))
+            bridge.addQuadCurve(to: CGPoint(x: 68.5, y: 56.5), control: CGPoint(x: 63.5, y: 53.5))
+            context.stroke(bridge, with: .color(leather), style: StrokeStyle(lineWidth: 3.0, lineCap: .round))
+        case .crystalMonocle:
+            let gold = Color(red: 0.96, green: 0.78, blue: 0.28)
+            let goldStroke = Color(red: 0.68, green: 0.46, blue: 0.10)
+            let crystalCenter = CGPoint(x: 81.0, y: 58.0)
+            let shimmer = time == 0 ? 0.0 : sin(time * 2.2) * 3.5
+            let pulse = time == 0 ? 1.0 : (0.55 + 0.45 * (0.5 + 0.5 * sin(time * 3.5)))
+            let chainSway = time == 0 ? 0.0 : sin(time * 2.0) * 3.0
+            let lens = Path(ellipseIn: CGRect(x: crystalCenter.x - 12.0, y: crystalCenter.y - 11.5, width: 24.0, height: 23.0))
+            context.fill(
+                lens,
+                with: .linearGradient(
+                    Gradient(colors: [
+                        Color(red: 0.76, green: 0.95, blue: 1.00).opacity(0.48),
+                        Color(red: 0.92, green: 0.84, blue: 1.00).opacity(0.34)
+                    ]),
+                    startPoint: CGPoint(x: crystalCenter.x - 12 + shimmer, y: crystalCenter.y - 11),
+                    endPoint: CGPoint(x: crystalCenter.x + 12 + shimmer, y: crystalCenter.y + 11)
+                )
+            )
+            context.stroke(lens, with: .color(goldStroke), style: StrokeStyle(lineWidth: 2.6))
+            context.stroke(lens, with: .color(gold), style: StrokeStyle(lineWidth: 1.4))
+            drawLensGlint(in: &context, centerX: crystalCenter.x + shimmer * 0.4, centerY: crystalCenter.y)
+            drawFourPointSparkle(in: &context, center: CGPoint(x: crystalCenter.x + 11.5, y: crystalCenter.y - 9.0), radius: 3.6 * (0.75 + 0.35 * pulse), color: .white.opacity(0.55 + 0.45 * pulse))
+            var chain = Path()
+            chain.move(to: CGPoint(x: crystalCenter.x + 12.0, y: crystalCenter.y + 2.0))
+            chain.addQuadCurve(to: CGPoint(x: 99.0 + chainSway * 0.5, y: 92.0), control: CGPoint(x: 103.0 + chainSway, y: 74.0))
+            context.stroke(chain, with: .color(gold.opacity(0.92)), style: StrokeStyle(lineWidth: 1.5, dash: [2.2, 2.2]))
         }
     }
 
@@ -1031,25 +1536,51 @@ enum BubbleDecorationRenderer {
     // MARK: - Ears
 
     private static func drawCatEars(in context: inout GraphicsContext, tintColor: Color, deepTintColor: Color) {
-        let earConfigs: [(baseA: CGPoint, tip: CGPoint, baseB: CGPoint, innerCenter: CGPoint)] = [
-            (CGPoint(x: 24, y: 31), CGPoint(x: 22, y: 3), CGPoint(x: 45, y: 17), CGPoint(x: 29, y: 18)),
-            (CGPoint(x: 104, y: 31), CGPoint(x: 106, y: 3), CGPoint(x: 83, y: 17), CGPoint(x: 99, y: 18))
-        ]
-        for ear in earConfigs {
-            var path = Path()
-            path.move(to: ear.baseA)
-            path.addQuadCurve(to: ear.tip, control: CGPoint(x: (ear.baseA.x + ear.tip.x) * 0.5 - 2, y: (ear.baseA.y + ear.tip.y) * 0.5))
-            path.addQuadCurve(to: ear.baseB, control: CGPoint(x: (ear.tip.x + ear.baseB.x) * 0.5 + 1, y: (ear.tip.y + ear.baseB.y) * 0.5))
-            path.closeSubpath()
-            context.fill(path, with: .linearGradient(Gradient(colors: [Color.white.opacity(0.9), tintColor.opacity(0.85)]), startPoint: ear.tip, endPoint: ear.baseA))
-            context.stroke(path, with: .color(deepTintColor.opacity(0.65)), style: StrokeStyle(lineWidth: 2.0, lineJoin: .round))
+        let pinkInner = Gradient(colors: [
+            Color(red: 1.0, green: 0.82, blue: 0.89),
+            Color(red: 1.0, green: 0.65, blue: 0.77)
+        ])
+        for mirrored in [false, true] {
+            var ctx = context
+            if mirrored {
+                ctx.translateBy(x: 128, y: 0)
+                ctx.scaleBy(x: -1, y: 1)
+            }
+            var outer = Path()
+            outer.move(to: CGPoint(x: 19, y: 35))
+            outer.addCurve(to: CGPoint(x: 21, y: 4), control1: CGPoint(x: 15, y: 22), control2: CGPoint(x: 16, y: 8))
+            outer.addCurve(to: CGPoint(x: 48, y: 18), control1: CGPoint(x: 26, y: 0), control2: CGPoint(x: 39, y: 7))
+            outer.addCurve(to: CGPoint(x: 19, y: 35), control1: CGPoint(x: 38, y: 22), control2: CGPoint(x: 27, y: 29))
+            outer.closeSubpath()
+            ctx.fill(
+                outer,
+                with: .linearGradient(
+                    Gradient(colors: [Color.white.opacity(0.95), tintColor.opacity(0.86), deepTintColor.opacity(0.74)]),
+                    startPoint: CGPoint(x: 21, y: 4),
+                    endPoint: CGPoint(x: 36, y: 34)
+                )
+            )
+            ctx.stroke(
+                outer,
+                with: .color(deepTintColor.opacity(0.82)),
+                style: StrokeStyle(lineWidth: 2.2, lineCap: .round, lineJoin: .round)
+            )
 
             var inner = Path()
-            inner.move(to: CGPoint(x: (ear.baseA.x + ear.innerCenter.x) * 0.5, y: (ear.baseA.y + ear.innerCenter.y) * 0.5))
-            inner.addLine(to: CGPoint(x: (ear.tip.x + ear.innerCenter.x) * 0.5, y: (ear.tip.y + ear.innerCenter.y) * 0.5))
-            inner.addLine(to: CGPoint(x: (ear.baseB.x + ear.innerCenter.x) * 0.5, y: (ear.baseB.y + ear.innerCenter.y) * 0.5))
+            inner.move(to: CGPoint(x: 23, y: 28))
+            inner.addCurve(to: CGPoint(x: 25, y: 10), control1: CGPoint(x: 21, y: 20), control2: CGPoint(x: 22, y: 12))
+            inner.addCurve(to: CGPoint(x: 40, y: 19), control1: CGPoint(x: 28, y: 8), control2: CGPoint(x: 35, y: 13))
+            inner.addCurve(to: CGPoint(x: 23, y: 28), control1: CGPoint(x: 34, y: 22), control2: CGPoint(x: 28, y: 25))
             inner.closeSubpath()
-            context.fill(inner, with: .color(Color(red: 1.0, green: 0.72, blue: 0.82).opacity(0.82)))
+            ctx.fill(
+                inner,
+                with: .linearGradient(pinkInner, startPoint: CGPoint(x: 25, y: 10), endPoint: CGPoint(x: 32, y: 28))
+            )
+
+            var tuft = Path()
+            tuft.move(to: CGPoint(x: 22, y: 25))
+            tuft.addQuadCurve(to: CGPoint(x: 28, y: 24), control: CGPoint(x: 25, y: 22))
+            ctx.stroke(tuft, with: .color(.white.opacity(0.85)), style: StrokeStyle(lineWidth: 1.5, lineCap: .round))
         }
     }
 
@@ -1088,23 +1619,51 @@ enum BubbleDecorationRenderer {
     }
 
     private static func drawBunnyEars(in context: inout GraphicsContext, tintColor: Color, deepTintColor: Color) {
-        for side in [-1.0, 1.0] {
-            var ear = context
-            ear.translateBy(x: 64 + side * 20, y: 12)
-            ear.rotate(by: .degrees(side * 12))
-            let outer = Path(ellipseIn: CGRect(x: -9.5, y: -26, width: 19, height: 36))
-            ear.fill(
-                outer,
-                with: .linearGradient(
-                    Gradient(colors: [Color.white, tintColor.opacity(0.85)]),
-                    startPoint: CGPoint(x: 0, y: -26),
-                    endPoint: CGPoint(x: 0, y: 10)
-                )
-            )
-            ear.stroke(outer, with: .color(deepTintColor.opacity(0.65)), style: StrokeStyle(lineWidth: 2.0))
-            let inner = Path(ellipseIn: CGRect(x: -5.0, y: -20, width: 10, height: 24))
-            ear.fill(inner, with: .color(Color(red: 1.0, green: 0.74, blue: 0.84).opacity(0.82)))
-        }
+        let outerGrad = Gradient(colors: [Color.white.opacity(0.96), tintColor.opacity(0.82), deepTintColor.opacity(0.68)])
+        let innerGrad = Gradient(colors: [
+            Color(red: 1.0, green: 0.82, blue: 0.89),
+            Color(red: 1.0, green: 0.65, blue: 0.77)
+        ])
+        let strokeColor = deepTintColor.opacity(0.82)
+
+        // Left upright fluffy bunny ear
+        var leftOuter = Path()
+        leftOuter.move(to: CGPoint(x: 38, y: 20))
+        leftOuter.addCurve(to: CGPoint(x: 34, y: -20), control1: CGPoint(x: 31, y: 5), control2: CGPoint(x: 26, y: -14))
+        leftOuter.addCurve(to: CGPoint(x: 55, y: 4), control1: CGPoint(x: 42, y: -26), control2: CGPoint(x: 53, y: -13))
+        leftOuter.addCurve(to: CGPoint(x: 51, y: 19), control1: CGPoint(x: 56, y: 10), control2: CGPoint(x: 54, y: 16))
+        leftOuter.closeSubpath()
+        context.fill(leftOuter, with: .linearGradient(outerGrad, startPoint: CGPoint(x: 34, y: -22), endPoint: CGPoint(x: 52, y: 20)))
+        context.stroke(leftOuter, with: .color(strokeColor), style: StrokeStyle(lineWidth: 2.2, lineCap: .round, lineJoin: .round))
+
+        var leftInner = Path()
+        leftInner.move(to: CGPoint(x: 41, y: 15))
+        leftInner.addCurve(to: CGPoint(x: 38, y: -13), control1: CGPoint(x: 37, y: 4), control2: CGPoint(x: 34, y: -9))
+        leftInner.addCurve(to: CGPoint(x: 49, y: 6), control1: CGPoint(x: 42, y: -16), control2: CGPoint(x: 48, y: -7))
+        leftInner.addCurve(to: CGPoint(x: 41, y: 15), control1: CGPoint(x: 49, y: 11), control2: CGPoint(x: 46, y: 15))
+        leftInner.closeSubpath()
+        context.fill(leftInner, with: .linearGradient(innerGrad, startPoint: CGPoint(x: 38, y: -14), endPoint: CGPoint(x: 45, y: 16)))
+
+        // Right gently bent bunny ear
+        var rightOuter = Path()
+        rightOuter.move(to: CGPoint(x: 75, y: 18))
+        rightOuter.addCurve(to: CGPoint(x: 89, y: -15), control1: CGPoint(x: 74, y: 4), control2: CGPoint(x: 79, y: -13))
+        rightOuter.addCurve(to: CGPoint(x: 109, y: 2), control1: CGPoint(x: 97, y: -17), control2: CGPoint(x: 104, y: -8))
+        rightOuter.addCurve(to: CGPoint(x: 101, y: 15), control1: CGPoint(x: 113, y: 9), control2: CGPoint(x: 108, y: 17))
+        rightOuter.addCurve(to: CGPoint(x: 90, y: 1), control1: CGPoint(x: 96, y: 14), control2: CGPoint(x: 94, y: 7))
+        rightOuter.addCurve(to: CGPoint(x: 86, y: 21), control1: CGPoint(x: 89, y: 9), control2: CGPoint(x: 89, y: 16))
+        rightOuter.closeSubpath()
+        context.fill(rightOuter, with: .linearGradient(outerGrad, startPoint: CGPoint(x: 89, y: -16), endPoint: CGPoint(x: 104, y: 20)))
+        context.stroke(rightOuter, with: .color(strokeColor), style: StrokeStyle(lineWidth: 2.2, lineCap: .round, lineJoin: .round))
+
+        var rightInner = Path()
+        rightInner.move(to: CGPoint(x: 80, y: 14))
+        rightInner.addCurve(to: CGPoint(x: 89, y: -8), control1: CGPoint(x: 80, y: 4), control2: CGPoint(x: 83, y: -7))
+        rightInner.addCurve(to: CGPoint(x: 101, y: 4), control1: CGPoint(x: 93, y: -9), control2: CGPoint(x: 97, y: -4))
+        rightInner.addCurve(to: CGPoint(x: 91, y: -2), control1: CGPoint(x: 98, y: 5), control2: CGPoint(x: 95, y: 2))
+        rightInner.addCurve(to: CGPoint(x: 83, y: 16), control1: CGPoint(x: 88, y: 4), control2: CGPoint(x: 86, y: 12))
+        rightInner.closeSubpath()
+        context.fill(rightInner, with: .linearGradient(innerGrad, startPoint: CGPoint(x: 89, y: -9), endPoint: CGPoint(x: 96, y: 15)))
     }
 
     private static func drawBearEars(in context: inout GraphicsContext) {
@@ -1123,7 +1682,7 @@ enum BubbleDecorationRenderer {
 
     // MARK: - Headwear
 
-    private static func drawHeadwear(in context: inout GraphicsContext, headwear: BubbleHeadwear) {
+    private static func drawHeadwear(in context: inout GraphicsContext, headwear: BubbleHeadwear, time: TimeInterval = 0) {
         switch headwear {
         case .none:
             return
@@ -1173,7 +1732,97 @@ enum BubbleDecorationRenderer {
             drawMoonDango(in: &context)
         case .countdownSpark:
             drawCountdownSpark(in: &context)
+        case .nightCap:
+            drawNightCap(in: &context)
+        case .explorerHat:
+            drawExplorerHat(in: &context)
+        case .wishStarHairpin:
+            drawWishStarHairpin(in: &context)
+        case .angelHalo:
+            drawAngelHalo(in: &context, time: time)
+        case .royalCrownGem:
+            drawRoyalCrownGem(in: &context, time: time)
         }
+    }
+
+    private static func drawNightCap(in context: inout GraphicsContext) {
+        let navy = Color(red: 0.24, green: 0.34, blue: 0.68)
+        let navyStroke = Color(red: 0.14, green: 0.20, blue: 0.44)
+
+        var body = Path()
+        body.move(to: CGPoint(x: 42, y: 16))
+        body.addCurve(
+            to: CGPoint(x: 96, y: 10),
+            control1: CGPoint(x: 56, y: -12),
+            control2: CGPoint(x: 84, y: -6)
+        )
+        body.addQuadCurve(to: CGPoint(x: 84, y: 18), control: CGPoint(x: 90, y: 15))
+        body.addQuadCurve(to: CGPoint(x: 42, y: 16), control: CGPoint(x: 64, y: 14))
+        body.closeSubpath()
+        context.fill(body, with: .color(navy))
+        context.stroke(body, with: .color(navyStroke), style: StrokeStyle(lineWidth: 1.8, lineJoin: .round))
+
+        let cuff = Path(roundedRect: CGRect(x: 39, y: 12, width: 48, height: 8.5), cornerRadius: 4.2)
+        context.fill(cuff, with: .color(.white))
+        context.stroke(cuff, with: .color(navyStroke.opacity(0.65)), style: StrokeStyle(lineWidth: 1.5))
+
+        let pom = Path(ellipseIn: CGRect(x: 92, y: 5, width: 11, height: 11))
+        context.fill(pom, with: .color(.white))
+        context.stroke(pom, with: .color(navyStroke.opacity(0.65)), style: StrokeStyle(lineWidth: 1.4))
+
+        let star = fivePointStarPath(center: CGPoint(x: 66, y: 5), outerRadius: 3.8, innerRadius: 1.7)
+        context.fill(star, with: .color(Color(red: 1.0, green: 0.90, blue: 0.46)))
+    }
+
+    private static func drawExplorerHat(in context: inout GraphicsContext) {
+        let khaki = Color(red: 0.86, green: 0.72, blue: 0.50)
+        let khakiDark = Color(red: 0.58, green: 0.42, blue: 0.24)
+        let band = Color(red: 0.48, green: 0.30, blue: 0.16)
+
+        var crown = Path()
+        crown.move(to: CGPoint(x: 43, y: 13))
+        crown.addCurve(
+            to: CGPoint(x: 64, y: -5),
+            control1: CGPoint(x: 45, y: -1),
+            control2: CGPoint(x: 54, y: -6)
+        )
+        crown.addCurve(
+            to: CGPoint(x: 85, y: 13),
+            control1: CGPoint(x: 74, y: -6),
+            control2: CGPoint(x: 83, y: -1)
+        )
+        crown.closeSubpath()
+        context.fill(crown, with: .color(khaki))
+        context.stroke(crown, with: .color(khakiDark), style: StrokeStyle(lineWidth: 1.8, lineJoin: .round))
+
+        let ribbon = Path(roundedRect: CGRect(x: 43.5, y: 8.5, width: 41, height: 4.5), cornerRadius: 2)
+        context.fill(ribbon, with: .color(band))
+
+        let brim = Path(ellipseIn: CGRect(x: 31, y: 10.5, width: 66, height: 11))
+        context.fill(brim, with: .color(Color(red: 0.92, green: 0.78, blue: 0.56)))
+        context.stroke(brim, with: .color(khakiDark), style: StrokeStyle(lineWidth: 1.8))
+
+        let pin = Path(ellipseIn: CGRect(x: 60.5, y: 0.5, width: 7, height: 7))
+        context.fill(pin, with: .color(Color(red: 1.0, green: 0.84, blue: 0.32)))
+        context.stroke(pin, with: .color(band), style: StrokeStyle(lineWidth: 1.1))
+    }
+
+    private static func drawWishStarHairpin(in context: inout GraphicsContext) {
+        let clipBar = Path(roundedRect: CGRect(x: 76, y: 15, width: 22, height: 4.2), cornerRadius: 2.1)
+        var clipCtx = context
+        clipCtx.translateBy(x: 87, y: 17)
+        clipCtx.rotate(by: .degrees(24))
+        clipCtx.translateBy(x: -87, y: -17)
+        clipCtx.fill(clipBar, with: .color(Color(red: 1.0, green: 0.86, blue: 0.42)))
+        clipCtx.stroke(clipBar, with: .color(Color(red: 0.72, green: 0.48, blue: 0.12)), style: StrokeStyle(lineWidth: 1.2))
+
+        let bigStar = fivePointStarPath(center: CGPoint(x: 81, y: 14), outerRadius: 7.5, innerRadius: 3.6)
+        context.fill(bigStar, with: .color(Color(red: 1.0, green: 0.84, blue: 0.30)))
+        context.stroke(bigStar, with: .color(.white), style: StrokeStyle(lineWidth: 1.4, lineJoin: .round))
+
+        let miniStar = fivePointStarPath(center: CGPoint(x: 94, y: 20), outerRadius: 5.0, innerRadius: 2.4)
+        context.fill(miniStar, with: .color(Color(red: 1.0, green: 0.58, blue: 0.78)))
+        context.stroke(miniStar, with: .color(.white), style: StrokeStyle(lineWidth: 1.2, lineJoin: .round))
     }
 
     private static func drawTopRibbon(in context: inout GraphicsContext) {
@@ -1710,9 +2359,72 @@ enum BubbleDecorationRenderer {
         }
     }
 
+    private static func drawAngelHalo(in context: inout GraphicsContext, time: TimeInterval = 0) {
+        let lift = time == 0 ? 0.0 : sin(time * 2.6) * 2.5
+        let glowPulse = time == 0 ? 1.0 : (0.65 + 0.35 * (0.5 + 0.5 * sin(time * 3.0)))
+        let haloRect = CGRect(x: 34, y: -12 + lift, width: 60, height: 15)
+        context.stroke(
+            Path(ellipseIn: haloRect),
+            with: .color(Color(red: 1.0, green: 0.90, blue: 0.42).opacity(0.30 + 0.22 * glowPulse)),
+            style: StrokeStyle(lineWidth: 8.5)
+        )
+        context.stroke(
+            Path(ellipseIn: haloRect),
+            with: .linearGradient(
+                Gradient(colors: [
+                    Color(red: 1.0, green: 0.96, blue: 0.72),
+                    Color(red: 1.0, green: 0.80, blue: 0.26),
+                    Color(red: 1.0, green: 0.96, blue: 0.72)
+                ]),
+                startPoint: CGPoint(x: 34, y: -4 + lift),
+                endPoint: CGPoint(x: 94, y: -4 + lift)
+            ),
+            style: StrokeStyle(lineWidth: 4.0)
+        )
+        let angle = time == 0 ? -0.35 : time * 1.4
+        let starPt = CGPoint(x: 64 + cos(angle) * 29, y: -4.5 + lift + sin(angle) * 6.5)
+        drawFourPointSparkle(in: &context, center: starPt, radius: 3.4 * (0.8 + 0.35 * glowPulse), color: .white.opacity(0.65 + 0.35 * glowPulse))
+    }
+
+    private static func drawRoyalCrownGem(in context: inout GraphicsContext, time: TimeInterval = 0) {
+        let goldLight = Color(red: 1.00, green: 0.92, blue: 0.50)
+        let goldDark = Color(red: 0.78, green: 0.54, blue: 0.12)
+        var crown = Path()
+        crown.move(to: CGPoint(x: 40, y: 15))
+        crown.addLine(to: CGPoint(x: 37, y: -2))
+        crown.addLine(to: CGPoint(x: 50, y: 6))
+        crown.addLine(to: CGPoint(x: 64, y: -8))
+        crown.addLine(to: CGPoint(x: 78, y: 6))
+        crown.addLine(to: CGPoint(x: 91, y: -2))
+        crown.addLine(to: CGPoint(x: 88, y: 15))
+        crown.addQuadCurve(to: CGPoint(x: 40, y: 15), control: CGPoint(x: 64, y: 18))
+        crown.closeSubpath()
+        context.fill(
+            crown,
+            with: .linearGradient(
+                Gradient(colors: [goldLight, Color(red: 0.96, green: 0.74, blue: 0.22), goldDark]),
+                startPoint: CGPoint(x: 40, y: -8),
+                endPoint: CGPoint(x: 88, y: 16)
+            )
+        )
+        context.stroke(crown, with: .color(goldDark), style: StrokeStyle(lineWidth: 1.8, lineJoin: .round))
+
+        let centerGem = Path(ellipseIn: CGRect(x: 59.5, y: 3.5, width: 9, height: 10))
+        context.fill(centerGem, with: .color(Color(red: 0.26, green: 0.56, blue: 0.98)))
+        context.stroke(centerGem, with: .color(.white.opacity(0.92)), style: StrokeStyle(lineWidth: 1.1))
+
+        for (gx, col) in [(48.0, Color(red: 0.96, green: 0.34, blue: 0.54)), (80.0, Color(red: 0.96, green: 0.34, blue: 0.54))] {
+            let sideGem = Path(ellipseIn: CGRect(x: gx - 3.2, y: 6.5, width: 6.4, height: 6.4))
+            context.fill(sideGem, with: .color(col))
+            context.stroke(sideGem, with: .color(.white.opacity(0.85)), style: StrokeStyle(lineWidth: 0.9))
+        }
+        let sparklePulse = time == 0 ? 1.0 : (0.55 + 0.45 * (0.5 + 0.5 * sin(time * 3.8)))
+        drawFourPointSparkle(in: &context, center: CGPoint(x: 64, y: -9), radius: 3.4 * (0.78 + 0.38 * sparklePulse), color: .white.opacity(0.60 + 0.40 * sparklePulse))
+    }
+
     // MARK: - Outfits
 
-    private static func drawOutfit(in context: inout GraphicsContext, outfit: BubbleOutfit) {
+    private static func drawOutfit(in context: inout GraphicsContext, outfit: BubbleOutfit, time: TimeInterval = 0) {
         switch outfit {
         case .none:
             return
@@ -1938,6 +2650,112 @@ enum BubbleDecorationRenderer {
             }
             let obi = Path(roundedRect: CGRect(x: 44, y: 120, width: 40, height: 6), cornerRadius: 3)
             context.fill(obi, with: .color(Color(red: 0.96, green: 0.42, blue: 0.56)))
+        case .pajamaCollar:
+            var collar = Path()
+            collar.move(to: CGPoint(x: 36, y: 105))
+            collar.addQuadCurve(to: CGPoint(x: 64, y: 123), control: CGPoint(x: 48, y: 118))
+            collar.addQuadCurve(to: CGPoint(x: 92, y: 105), control: CGPoint(x: 80, y: 118))
+            collar.addLine(to: CGPoint(x: 96, y: 119))
+            collar.addQuadCurve(to: CGPoint(x: 64, y: 132), control: CGPoint(x: 82, y: 131))
+            collar.addQuadCurve(to: CGPoint(x: 32, y: 119), control: CGPoint(x: 46, y: 131))
+            collar.closeSubpath()
+            context.fill(collar, with: .color(Color(red: 0.62, green: 0.80, blue: 0.98)))
+            context.stroke(collar, with: .color(.white.opacity(0.95)), style: StrokeStyle(lineWidth: 2.0, lineJoin: .round))
+            for btnY in [121.0, 127.0] {
+                let btn = Path(ellipseIn: CGRect(x: 61.8, y: btnY - 2.2, width: 4.4, height: 4.4))
+                context.fill(btn, with: .color(Color(red: 1.0, green: 0.90, blue: 0.48)))
+            }
+        case .cameraStrap:
+            var strap = Path()
+            strap.move(to: CGPoint(x: 32, y: 104))
+            strap.addQuadCurve(to: CGPoint(x: 84, y: 118), control: CGPoint(x: 56, y: 126))
+            context.stroke(strap, with: .color(Color(red: 0.58, green: 0.36, blue: 0.22)), style: StrokeStyle(lineWidth: 3.4, lineCap: .round))
+            var camCtx = context
+            camCtx.translateBy(x: 84, y: 120)
+            camCtx.rotate(by: .degrees(-12))
+            let body = Path(roundedRect: CGRect(x: -11, y: -7.5, width: 22, height: 15), cornerRadius: 3.5)
+            camCtx.fill(body, with: .color(Color(red: 0.28, green: 0.31, blue: 0.39)))
+            camCtx.stroke(body, with: .color(.white.opacity(0.9)), style: StrokeStyle(lineWidth: 1.4))
+            let topCap = Path(roundedRect: CGRect(x: -10, y: -7.5, width: 20, height: 4.5), cornerRadius: 2.0)
+            camCtx.fill(topCap, with: .color(Color(red: 0.88, green: 0.90, blue: 0.94)))
+            let lens = Path(ellipseIn: CGRect(x: -4.8, y: -3.2, width: 9.6, height: 9.6))
+            camCtx.fill(lens, with: .color(Color(red: 0.42, green: 0.78, blue: 0.98)))
+            camCtx.stroke(lens, with: .color(.white), style: StrokeStyle(lineWidth: 1.5))
+            let flash = Path(ellipseIn: CGRect(x: 5.5, y: -6.0, width: 2.8, height: 2.8))
+            camCtx.fill(flash, with: .color(Color(red: 1.0, green: 0.38, blue: 0.38)))
+        case .angelWings:
+            let flapWave = time == 0 ? 0.0 : sin(time * 4.4)
+            for side in [-1.0, 1.0] {
+                var wing = Path()
+                wing.move(to: CGPoint(x: 64 + side * 40, y: 80))
+                wing.addCurve(
+                    to: CGPoint(x: 64 + side * 66, y: 54),
+                    control1: CGPoint(x: 64 + side * 54, y: 66),
+                    control2: CGPoint(x: 64 + side * 65, y: 58)
+                )
+                wing.addQuadCurve(
+                    to: CGPoint(x: 64 + side * 57, y: 82),
+                    control: CGPoint(x: 64 + side * 67, y: 74)
+                )
+                wing.addQuadCurve(
+                    to: CGPoint(x: 64 + side * 49, y: 95),
+                    control: CGPoint(x: 64 + side * 60, y: 92)
+                )
+                wing.addQuadCurve(
+                    to: CGPoint(x: 64 + side * 38, y: 94),
+                    control: CGPoint(x: 64 + side * 45, y: 100)
+                )
+                wing.closeSubpath()
+
+                var wingCtx = context
+                let pivot = CGPoint(x: 64 + side * 40, y: 82)
+                wingCtx.translateBy(x: pivot.x, y: pivot.y + flapWave * 1.8)
+                wingCtx.rotate(by: .degrees(side * flapWave * 13.0))
+                wingCtx.translateBy(x: -pivot.x, y: -pivot.y)
+                wingCtx.fill(
+                    wing,
+                    with: .linearGradient(
+                        Gradient(colors: [.white, Color(red: 0.88, green: 0.94, blue: 1.00)]),
+                        startPoint: CGPoint(x: 64 + side * 64, y: 56),
+                        endPoint: CGPoint(x: 64 + side * 40, y: 96)
+                    )
+                )
+                wingCtx.stroke(
+                    wing,
+                    with: .color(Color(red: 0.62, green: 0.78, blue: 0.96).opacity(0.85)),
+                    style: StrokeStyle(lineWidth: 1.5, lineJoin: .round)
+                )
+            }
+        case .velvetCape:
+            let sway = time == 0 ? 0.0 : sin(time * 2.5) * 3.5
+            var cape = Path()
+            cape.move(to: CGPoint(x: 24, y: 103))
+            cape.addQuadCurve(to: CGPoint(x: 64, y: 113), control: CGPoint(x: 42, y: 114))
+            cape.addQuadCurve(to: CGPoint(x: 104, y: 103), control: CGPoint(x: 86, y: 114))
+            cape.addLine(to: CGPoint(x: 108 + sway, y: 128))
+            cape.addQuadCurve(to: CGPoint(x: 20 + sway, y: 128), control: CGPoint(x: 64 + sway * 0.7, y: 134))
+            cape.closeSubpath()
+            context.fill(
+                cape,
+                with: .linearGradient(
+                    Gradient(colors: [
+                        Color(red: 0.56, green: 0.14, blue: 0.34),
+                        Color(red: 0.34, green: 0.08, blue: 0.24)
+                    ]),
+                    startPoint: CGPoint(x: 64, y: 103),
+                    endPoint: CGPoint(x: 64, y: 130)
+                )
+            )
+            context.stroke(cape, with: .color(Color(red: 0.96, green: 0.82, blue: 0.38)), style: StrokeStyle(lineWidth: 1.9, lineJoin: .round))
+            for x in [45.0, 83.0] {
+                let button = Path(ellipseIn: CGRect(x: x - 3.2, y: 108, width: 6.4, height: 6.4))
+                context.fill(button, with: .color(Color(red: 1.0, green: 0.86, blue: 0.38)))
+                context.stroke(button, with: .color(Color(red: 0.68, green: 0.46, blue: 0.10)), style: StrokeStyle(lineWidth: 1.0))
+            }
+            var chord = Path()
+            chord.move(to: CGPoint(x: 45, y: 111))
+            chord.addQuadCurve(to: CGPoint(x: 83, y: 111), control: CGPoint(x: 64, y: 118))
+            context.stroke(chord, with: .color(Color(red: 1.0, green: 0.88, blue: 0.44)), style: StrokeStyle(lineWidth: 1.6, lineCap: .round))
         }
     }
 

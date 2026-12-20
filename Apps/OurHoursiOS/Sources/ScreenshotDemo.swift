@@ -5,7 +5,7 @@ import OurHoursCore
 import UIKit
 
 enum ScreenshotScene: String, Sendable {
-    case home, calendar, gallery, map, customizer, dayDetail, pairing, settings
+    case home, calendar, couple, conquest, gallery, map, customizer, dayDetail, pairing, settings
 
     static let current: Self? = {
         let arguments = ProcessInfo.processInfo.arguments
@@ -20,7 +20,7 @@ struct ScreenshotLocationMonitor: LocationMonitoring {
     let authorizationStatus = CLAuthorizationStatus.notDetermined
     let isEnabled = false
     let needsSettingsGuidance = false
-    let statusDescription = "オフ"
+    let statusDescription = OHText("オフ", "關閉")
     let isReducedAccuracyWarning = false
     let lastCaptureDate: Date? = nil
     func startIfAuthorized() {}
@@ -96,7 +96,7 @@ enum ScreenshotDemo {
             defaults.set(localColor.rawValue, forKey: AppModel.DefaultsKey.color)
             defaults.set(localExpression.rawValue, forKey: AppModel.DefaultsKey.expression)
             defaults.set(try JSONEncoder().encode(localDecorations), forKey: AppModel.DefaultsKey.decorations)
-            defaults.set("はる", forKey: AppModel.DefaultsKey.nickname)
+            defaults.set(OHText("はる", "小晴"), forKey: AppModel.DefaultsKey.nickname)
             defaults.set(try JSONEncoder().encode(birthday), forKey: AppModel.DefaultsKey.birthday)
 
             if isCustomizer {
@@ -105,11 +105,25 @@ enum ScreenshotDemo {
                 ]
                 defaults.set(demoEvents.map(\.rawValue), forKey: AppModel.DefaultsKey.achievedBubbleEvents)
             }
+            if scene == .home {
+                let demoHomeDecor = HomeDecorLoadout(
+                    aura: .stardustRing,
+                    skyMotif: .none,
+                    particle: .twinkleStars,
+                    titleBadge: .milestone(.harmony)
+                )
+                defaults.set(try JSONEncoder().encode(demoHomeDecor), forKey: AppModel.DefaultsKey.homeDecorLoadout)
+            }
             defaults.set(
                 BubbleUnlockCatalog.allItems.map(\.id),
                 forKey: AppModel.DefaultsKey.seenUnlockedItems
             )
             defaults.set([String](), forKey: AppModel.DefaultsKey.unseenUnlockedItems)
+            defaults.set(
+                HomeDecorCatalog.allItems.map(\.id),
+                forKey: AppModel.DefaultsKey.seenUnlockedHomeDecorIDs
+            )
+            defaults.set([String](), forKey: AppModel.DefaultsKey.unseenUnlockedHomeDecorIDs)
 
             try journal.setRoleProfile(
                 role: .partnerA,
@@ -127,7 +141,12 @@ enum ScreenshotDemo {
             )
             let anniversary = calendar.date(byAdding: .day, value: -258, to: now)!
             try journal.setAnniversary(CalendarDateValue(date: anniversary))
-            try seedHistory(in: journal, assetStore: assetStore, pairID: pair.pairID)
+            try seedHistory(
+                in: journal,
+                assetStore: assetStore,
+                pairID: pair.pairID,
+                includeNationalConquestPlaces: scene == .conquest
+            )
         } catch {
             preconditionFailure("Could not prepare screenshot data: \(error)")
         }
@@ -148,6 +167,7 @@ enum ScreenshotDemo {
             model.debugBonusHours = 45
             model.evaluateBubbleUnlocks(asOf: now, allowNotification: false)
             model.markBubbleUnlocksSeen()
+            model.markHomeDecorUnlocksSeen()
         }
         if scene == .home || scene == .customizer {
             let elapsedSeconds = 16 * 3600 + 42 * 60 + 18
@@ -161,7 +181,12 @@ enum ScreenshotDemo {
         return calendar.date(bySettingHour: hour, minute: minute, second: 0, of: dayStart)!
     }
 
-    private static func seedHistory(in store: JournalStore, assetStore: PairAssetStore, pairID: UUID) throws {
+    private static func seedHistory(
+        in store: JournalStore,
+        assetStore: PairAssetStore,
+        pairID: UUID,
+        includeNationalConquestPlaces: Bool = false
+    ) throws {
         let monthEnd = calendar.dateInterval(of: .month, for: demoMonthDate)!.end
         let cutoff = min(monthEnd, calendar.startOfDay(for: now))
         let lastDay = calendar.dateComponents([.day], from: demoMonthDate, to: cutoff).day!
@@ -213,9 +238,9 @@ enum ScreenshotDemo {
         )
 
         for (day, memo) in [
-            (2, "駅前のカフェで待ち合わせ。"),
-            (8, "誕生日のケーキを一緒に選んだ。"),
-            (15, "ランチしてから夕方の映画を観た！")
+            (2, OHText("駅前のカフェで待ち合わせ。", "約在車站前的咖啡廳見面。")),
+            (8, OHText("誕生日のケーキを一緒に選んだ。", "一起挑了生日蛋糕。")),
+            (15, OHText("ランチしてから夕方の映画を観た！", "吃完午餐，傍晚又一起去看了電影！"))
         ] {
             let key = EncounterCalendarAggregator.dayKey(for: date(day: day))
             try store.setMemo(dayKey: key, text: memo, pairID: pairID)
@@ -223,7 +248,7 @@ enum ScreenshotDemo {
         try store.setRoleMemo(
             dayKey: EncounterCalendarAggregator.dayKey(for: date(day: 15)),
             role: .partnerB,
-            text: "夜の観覧車もすごくきれいだった〜！",
+            text: OHText("夜の観覧車もすごくきれいだった〜！", "晚上的摩天輪也好美啊！"),
             pairID: pairID
         )
 
@@ -233,15 +258,15 @@ enum ScreenshotDemo {
         let hakoneEndKey = EncounterCalendarAggregator.dayKey(for: date(day: tripRange.end))
         let hakonePlan = PairPlanEvent(
             pairID: pairID,
-            title: "箱根温泉旅行",
+            title: OHText("箱根温泉旅行", "箱根溫泉之旅"),
             startDayKey: hakoneStartKey,
             endDayKey: hakoneEndKey,
             icon: .trip,
-            memo: "露天風呂付きの宿でのんびり過ごしたよ",
+            memo: OHText("露天風呂付きの宿でのんびり過ごしたよ", "在有露天溫泉的旅館悠閒地住了一晚"),
             checklist: [
-                PairPlanChecklistItem(title: "ロマンスカーに乗る", isDone: true, kind: .todo),
-                PairPlanChecklistItem(title: "芦ノ湖で遊覧船", isDone: true, kind: .todo),
-                PairPlanChecklistItem(title: "お泊まりセット", isDone: true, kind: .packing)
+                PairPlanChecklistItem(title: OHText("ロマンスカーに乗る", "搭乘浪漫特快"), isDone: true, kind: .todo),
+                PairPlanChecklistItem(title: OHText("芦ノ湖で遊覧船", "搭遊船遊蘆之湖"), isDone: true, kind: .todo),
+                PairPlanChecklistItem(title: OHText("お泊まりセット", "過夜用品"), isDone: true, kind: .packing)
             ],
             authorRole: .partnerA,
             createdAt: date(day: max(1, tripRange.start - 1), hour: 20),
@@ -252,14 +277,14 @@ enum ScreenshotDemo {
         let daikanyamaRange = streakRanges[1]
         let stayPlan = PairPlanEvent(
             pairID: pairID,
-            title: "週末お泊まり＆代官山",
+            title: OHText("週末お泊まり＆代官山", "週末小旅行＆代官山散步"),
             startDayKey: EncounterCalendarAggregator.dayKey(for: date(day: daikanyamaRange.start)),
             endDayKey: EncounterCalendarAggregator.dayKey(for: date(day: daikanyamaRange.end)),
             icon: .stay,
-            memo: "モーニングから代官山カフェ巡り",
+            memo: OHText("モーニングから代官山カフェ巡り", "從早餐開始，一路探訪代官山的咖啡廳"),
             checklist: [
-                PairPlanChecklistItem(title: "カフェでラテを飲む", isDone: true, kind: .todo),
-                PairPlanChecklistItem(title: "フィルムカメラ", isDone: true, kind: .packing)
+                PairPlanChecklistItem(title: OHText("カフェでラテを飲む", "去咖啡廳喝拿鐵"), isDone: true, kind: .todo),
+                PairPlanChecklistItem(title: OHText("フィルムカメラ", "底片相機"), isDone: true, kind: .packing)
             ],
             authorRole: .partnerB,
             createdAt: date(day: daikanyamaRange.start, hour: 18),
@@ -270,14 +295,14 @@ enum ScreenshotDemo {
         let minatomiraiKey = EncounterCalendarAggregator.dayKey(for: date(day: 15))
         let yokohamaPlan = PairPlanEvent(
             pairID: pairID,
-            title: "横浜みなとみらいデート",
+            title: OHText("横浜みなとみらいデート", "橫濱港未來約會"),
             startDayKey: minatomiraiKey,
             endDayKey: minatomiraiKey,
             icon: .date,
-            memo: "観覧車と赤レンガの夜景がきれいだった",
+            memo: OHText("観覧車と赤レンガの夜景がきれいだった", "摩天輪和紅磚倉庫的夜景好美"),
             checklist: [
-                PairPlanChecklistItem(title: "ランチ＆映画", isDone: true, kind: .todo),
-                PairPlanChecklistItem(title: "海沿いさんぽ", isDone: true, kind: .todo)
+                PairPlanChecklistItem(title: OHText("ランチ＆映画", "午餐＆電影"), isDone: true, kind: .todo),
+                PairPlanChecklistItem(title: OHText("海沿いさんぽ", "海邊散步"), isDone: true, kind: .todo)
             ],
             authorRole: .partnerA,
             createdAt: date(day: 15, hour: 10),
@@ -289,16 +314,16 @@ enum ScreenshotDemo {
         let upcomingEnd = calendar.date(byAdding: .day, value: 5, to: now) ?? upcomingStart
         try store.upsertPlanEvent(PairPlanEvent(
             pairID: pairID,
-            title: "京都もみじ旅",
+            title: OHText("京都もみじ旅", "京都賞楓之旅"),
             startDayKey: EncounterCalendarAggregator.dayKey(for: upcomingStart),
             endDayKey: EncounterCalendarAggregator.dayKey(for: upcomingEnd),
             icon: .trip,
-            memo: "清水寺のライトアップと抹茶スイーツ",
+            memo: OHText("清水寺のライトアップと抹茶スイーツ", "清水寺夜間點燈和抹茶甜點"),
             checklist: [
-                PairPlanChecklistItem(title: "新幹線チケット予約", isDone: true, kind: .todo),
-                PairPlanChecklistItem(title: "嵐山で食べ歩き", isDone: false, kind: .todo),
-                PairPlanChecklistItem(title: "モバイルバッテリー", isDone: false, kind: .packing),
-                PairPlanChecklistItem(title: "あたたかいマフラー", isDone: false, kind: .packing)
+                PairPlanChecklistItem(title: OHText("新幹線チケット予約", "預訂新幹線車票"), isDone: true, kind: .todo),
+                PairPlanChecklistItem(title: OHText("嵐山で食べ歩き", "去嵐山吃小吃"), isDone: false, kind: .todo),
+                PairPlanChecklistItem(title: OHText("モバイルバッテリー", "行動電源"), isDone: false, kind: .packing),
+                PairPlanChecklistItem(title: OHText("あたたかいマフラー", "保暖圍巾"), isDone: false, kind: .packing)
             ],
             authorRole: .partnerA,
             createdAt: now,
@@ -318,16 +343,18 @@ enum ScreenshotDemo {
             planID: UUID?,
             createTag: Bool
         )] = [
-            (15, 17, .yokohamaHarbor, "横浜みなとみらい", "神奈川県横浜市西区", 35.4549, 139.6314, .partnerA, yokohamaPlan.id, true),
-            (15, 19, .yokohamaFerris, "横浜みなとみらい", "神奈川県横浜市西区", 35.4552, 139.6320, .partnerB, yokohamaPlan.id, false),
-            (13, 17, .enoshimaSunset, "江ノ島", "神奈川県藤沢市江の島", 35.2999, 139.4803, .partnerB, nil, true),
-            (daikanyamaRange.start, 14, .cafeLatte, "代官山カフェ", "東京都渋谷区代官山町", 35.6481, 139.7032, .partnerA, stayPlan.id, true),
-            (tripRange.start, 16, .hakoneOnsen, "箱根湯本", "神奈川県足柄下郡箱根町", 35.2324, 139.1069, .partnerA, hakonePlan.id, true),
-            (tripRange.start + 1, 11, .hakoneLake, "芦ノ湖", "神奈川県足柄下郡箱根町", 35.2039, 139.0252, .partnerB, hakonePlan.id, false),
-            (tripRange.end, 14, .hakoneMaple, "強羅公園", "神奈川県足柄下郡箱根町", 35.2491, 139.0448, .partnerA, hakonePlan.id, false),
-            (8, 15, .birthdayCake, "自由が丘", "東京都目黒区自由が丘", 35.6073, 139.6686, .partnerB, nil, true),
-            (2, 13, .sakuraPark, "代々木公園", "東京都渋谷区代々木神園町", 35.6717, 139.6949, .partnerA, nil, true)
+            (15, 17, .yokohamaHarbor, OHText("横浜みなとみらい", "橫濱港未來"), OHText("神奈川県横浜市西区", "神奈川縣橫濱市西區"), 35.4549, 139.6314, .partnerA, yokohamaPlan.id, true),
+            (15, 19, .yokohamaFerris, OHText("横浜みなとみらい", "橫濱港未來"), OHText("神奈川県横浜市西区", "神奈川縣橫濱市西區"), 35.4552, 139.6320, .partnerB, yokohamaPlan.id, false),
+            (13, 17, .enoshimaSunset, OHText("江ノ島", "江之島"), OHText("神奈川県藤沢市江の島", "神奈川縣藤澤市江之島"), 35.2999, 139.4803, .partnerB, nil, true),
+            (daikanyamaRange.start, 14, .cafeLatte, OHText("代官山カフェ", "代官山咖啡廳"), OHText("東京都渋谷区代官山町", "東京都澀谷區代官山町"), 35.6481, 139.7032, .partnerA, stayPlan.id, true),
+            (tripRange.start, 16, .hakoneOnsen, "箱根湯本", OHText("神奈川県足柄下郡箱根町", "神奈川縣足柄下郡箱根町"), 35.2324, 139.1069, .partnerA, hakonePlan.id, true),
+            (tripRange.start + 1, 11, .hakoneLake, OHText("芦ノ湖", "蘆之湖"), OHText("神奈川県足柄下郡箱根町", "神奈川縣足柄下郡箱根町"), 35.2039, 139.0252, .partnerB, hakonePlan.id, false),
+            (tripRange.end, 14, .hakoneMaple, "強羅公園", OHText("神奈川県足柄下郡箱根町", "神奈川縣足柄下郡箱根町"), 35.2491, 139.0448, .partnerA, hakonePlan.id, false),
+            (8, 15, .birthdayCake, OHText("自由が丘", "自由之丘"), OHText("東京都目黒区自由が丘", "東京都目黑區自由之丘"), 35.6073, 139.6686, .partnerB, nil, true),
+            (2, 13, .sakuraPark, OHText("代々木公園", "代代木公園"), OHText("東京都渋谷区代々木神園町", "東京都澀谷區代代木神園町"), 35.6717, 139.6949, .partnerA, nil, true)
         ]
+
+        var savedPhotosByStyle: [MemorySceneStyle: UUID] = [:]
 
         for spec in mediaSpecs {
             let captured = date(day: spec.day, hour: spec.hour, minute: 20)
@@ -350,6 +377,7 @@ enum ScreenshotDemo {
             }
             if let jpeg = renderIllustratedMemoryJPEG(style: spec.style) {
                 let photoID = UUID()
+                savedPhotosByStyle[spec.style] = photoID
                 try assetStore.saveData(jpeg, kind: .dayPhoto, id: photoID)
                 try store.addDayPhoto(DayPhotoAttachment(
                     id: photoID,
@@ -368,6 +396,54 @@ enum ScreenshotDemo {
             }
         }
 
+        // Couple Wish List items (2 completed with photos + 2 upcoming)
+        let yokohamaPhotoIDs = [
+            savedPhotosByStyle[.yokohamaFerris],
+            savedPhotosByStyle[.yokohamaHarbor]
+        ].compactMap { $0 }
+        try store.upsertWishItem(PairWishItem(
+            pairID: pairID,
+            title: OHText("観覧車から横浜の夜景を眺める", "從摩天輪上欣賞橫濱夜景"),
+            category: .outing,
+            isCompleted: true,
+            completedDayKey: minatomiraiKey,
+            linkedPhotoIDs: yokohamaPhotoIDs,
+            note: OHText("ライトアップがすごくきれいだった！", "夜晚點燈後真的好美！"),
+            authorRole: .partnerA,
+            createdAt: date(day: 10, hour: 12),
+            updatedAt: date(day: 15, hour: 20)
+        ))
+        try store.upsertWishItem(PairWishItem(
+            pairID: pairID,
+            title: OHText("箱根の温泉旅館に泊まる", "住一晚箱根溫泉旅館"),
+            category: .travel,
+            isCompleted: true,
+            completedDayKey: hakoneStartKey,
+            linkedPhotoIDs: [savedPhotosByStyle[.hakoneOnsen]].compactMap { $0 },
+            note: OHText("露天風呂でのんびり過ごせたよ", "泡了露天溫泉，好放鬆"),
+            authorRole: .partnerB,
+            createdAt: date(day: 1, hour: 18),
+            updatedAt: date(day: tripRange.end, hour: 18)
+        ))
+        try store.upsertWishItem(PairWishItem(
+            pairID: pairID,
+            title: OHText("嵐山で抹茶スイーツ食べ歩き", "到嵐山品嚐各式抹茶甜點"),
+            category: .gourmet,
+            isCompleted: false,
+            authorRole: .partnerA,
+            createdAt: now.addingTimeInterval(-3600),
+            updatedAt: now.addingTimeInterval(-3600)
+        ))
+        try store.upsertWishItem(PairWishItem(
+            pairID: pairID,
+            title: OHText("本物のオーロラを一緒に見る", "一起親眼看看極光"),
+            category: .dream,
+            isCompleted: false,
+            authorRole: .partnerB,
+            createdAt: now,
+            updatedAt: now
+        ))
+
         // Extra map-pinned places in Tokyo bay area (place tag & evening photo)
         let extraDay = singleDays.last ?? 18
         let asakusaTime = date(day: extraDay, hour: 18, minute: 40)
@@ -376,8 +452,8 @@ enum ScreenshotDemo {
         let asakusaTag = DayPlaceTag(
             pairID: pairID,
             dayKey: asakusaKey,
-            name: "浅草寺・仲見世",
-            address: "東京都台東区浅草",
+            name: OHText("浅草寺・仲見世", "淺草寺・仲見世通"),
+            address: OHText("東京都台東区浅草", "東京都台東區淺草"),
             coordinate: asakusaCoord,
             authorRole: .partnerA,
             createdAt: asakusaTime,
@@ -396,7 +472,7 @@ enum ScreenshotDemo {
                 placeTagID: asakusaTag.id,
                 coordinate: asakusaCoord,
                 capturedAt: asakusaTime,
-                locationName: "浅草",
+                locationName: OHText("浅草", "淺草"),
                 createdAt: asakusaTime,
                 updatedAt: asakusaTime
             ))
@@ -406,13 +482,37 @@ enum ScreenshotDemo {
         try store.addDayPlaceTag(DayPlaceTag(
             pairID: pairID,
             dayKey: EncounterCalendarAggregator.dayKey(for: kamakuraDay),
-            name: "鎌倉小町通り",
-            address: "神奈川県鎌倉市小町",
+            name: OHText("鎌倉小町通り", "鎌倉小町通"),
+            address: OHText("神奈川県鎌倉市小町", "神奈川縣鎌倉市小町"),
             coordinate: GeoCoordinate(latitude: 35.3204, longitude: 139.5513),
             authorRole: .partnerB,
             createdAt: kamakuraDay,
             updatedAt: kamakuraDay
         ))
+
+        if includeNationalConquestPlaces {
+            let conquestPlaces: [(Int, String, String, Double, Double, PeerRole)] = [
+                (2, "大通公園", OHText("北海道札幌市中央区", "北海道札幌市中央區"), 43.0598, 141.3469, .partnerA),
+                (4, OHText("熱海サンビーチ", "熱海陽光海灘"), OHText("静岡県熱海市東海岸町", "靜岡縣熱海市東海岸町"), 35.0983, 139.0757, .partnerB),
+                (7, "清水寺・嵐山", OHText("京都府京都市東山区", "京都府京都市東山區"), 34.9949, 135.7850, .partnerA),
+                (8, "海遊館", OHText("大阪府大阪市港区", "大阪府大阪市港區"), 34.6545, 135.4290, .partnerB),
+                (9, OHText("博多もつ鍋通り", "博多牛腸鍋街"), OHText("福岡県福岡市博多区", "福岡縣福岡市博多區"), 33.5902, 130.4017, .partnerA),
+                (17, OHText("美ら海ドライブ", "美麗海自駕遊"), OHText("沖縄県那覇市", "沖繩縣那霸市"), 26.2124, 127.6809, .partnerB)
+            ]
+            for (dayNum, title, address, lat, lon, role) in conquestPlaces {
+                let d = date(day: dayNum, hour: 13)
+                try store.addDayPlaceTag(DayPlaceTag(
+                    pairID: pairID,
+                    dayKey: EncounterCalendarAggregator.dayKey(for: d),
+                    name: title,
+                    address: address,
+                    coordinate: GeoCoordinate(latitude: lat, longitude: lon),
+                    authorRole: role,
+                    createdAt: d,
+                    updatedAt: d
+                ))
+            }
+        }
     }
 
     private static func renderIllustratedMemoryJPEG(style: MemorySceneStyle) -> Data? {

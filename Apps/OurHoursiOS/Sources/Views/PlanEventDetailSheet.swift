@@ -1,5 +1,4 @@
 import OurHoursCore
-import PhotosUI
 import SwiftUI
 
 struct PlanDetailRoute: Identifiable, Equatable {
@@ -28,11 +27,11 @@ struct PlanEventDetailSheet: View {
     @State private var showEditSheet = false
     @State private var composerRoute: PlanChecklistComposerRoute?
     @State private var selectedMediaDayFilter: String? = nil
-    @State private var pickerItems: [PhotosPickerItem] = []
-    @State private var isImporting = false
     @State private var viewerRoute: PlanViewerRoute?
     @State private var editingLocationPhoto: DayPhotoAttachment?
+    @State private var editingTagsPhoto: DayPhotoAttachment?
     @State private var pendingMapCoordinateAfterViewer: GeoCoordinate?
+    @State private var paywallTrigger: PlusPaywallTrigger?
 
     private let gridColumns = Array(repeating: GridItem(.flexible(), spacing: 3), count: 3)
 
@@ -74,6 +73,9 @@ struct PlanEventDetailSheet: View {
                         .padding(.top, 4)
                         .padding(.bottom, 40)
                     }
+                    .refreshable {
+                        await model.refreshPairSyncFromUserPull()
+                    }
                 }
             } else {
                 Color.clear.onAppear {
@@ -101,22 +103,6 @@ struct PlanEventDetailSheet: View {
                 )
             }
         }
-        .onChange(of: pickerItems) { _, picked in
-            guard !picked.isEmpty, let plan else { return }
-            let itemsToImport = picked
-            pickerItems = []
-            Task {
-                isImporting = true
-                defer { isImporting = false }
-                await importPickedMediaItems(
-                    itemsToImport,
-                    dayKey: selectedMediaDayFilter,
-                    model: model,
-                    planID: plan.id,
-                    fallbackDayKey: selectedMediaDayFilter ?? plan.startDayKey
-                )
-            }
-        }
         .fullScreenCover(item: $viewerRoute, onDismiss: {
             if let coord = pendingMapCoordinateAfterViewer {
                 pendingMapCoordinateAfterViewer = nil
@@ -137,14 +123,14 @@ struct PlanEventDetailSheet: View {
         }
         .sheet(item: $editingLocationPhoto) { photo in
             PlaceTagPickerSheet(
-                title: photo.coordinate == nil ? "場所を検索してつける" : "店舗・位置を調整",
+                title: photo.coordinate == nil ? OHText("場所を検索してつける", "搜尋並加入地點") : OHText("店舗・位置を調整", "調整店家或位置"),
                 photosOnDay: model.photos(forDayKey: photo.dayKey),
                 existingPlaceTagsOnDay: model.placeTags(forDayKey: photo.dayKey),
                 requiresCoordinate: true,
                 allowsMediaAttachment: false,
                 initialCoordinate: photo.coordinate,
                 initialName: photo.locationName,
-                submitButtonTitle: "保存"
+                submitButtonTitle: OHText("保存", "儲存")
             ) { result in
                 model.updateDayPhotoLocation(
                     id: photo.id,
@@ -154,12 +140,16 @@ struct PlanEventDetailSheet: View {
                 )
             }
         }
+        .sheet(item: $editingTagsPhoto) { photo in
+            PhotoTagEditorSheet(photoID: photo.id)
+        }
+        .plusPaywallCover(item: $paywallTrigger)
     }
 
     @ViewBuilder
     private func topBar(plan: PairPlanEvent) -> some View {
         HStack {
-            FoamRoundIconButton(accessibilityLabel: "戻る") {
+            FoamRoundIconButton(accessibilityLabel: OHText("戻る", "返回")) {
                 dismiss()
             } icon: {
                 FoamChevronIcon(direction: -1)
@@ -177,7 +167,7 @@ struct PlanEventDetailSheet: View {
             Button {
                 showEditSheet = true
             } label: {
-                Text("編集")
+                Text(OHText("編集", "編輯"))
                     .font(FoamFont.bold(13, relativeTo: .caption))
                     .foregroundStyle(FoamTheme.ink)
                     .padding(.horizontal, 14)
@@ -203,14 +193,14 @@ struct PlanEventDetailSheet: View {
         let statusBadge: (text: String, tint: Color) = switch status {
         case .upcoming:
             if let days = plan.daysUntilStart(asOfDayKey: todayKey) {
-                (days <= 1 ? "予定 · 明日" : "予定 · あと\(days)日", plan.icon.accentColor)
+                (days <= 1 ? OHText("予定 · 明日", "行程 · 明天") : OHText("予定 · あと\(days)日", "行程 · 還有 \(days) 天"), plan.icon.accentColor)
             } else {
-                ("予定", plan.icon.accentColor)
+                (OHText("予定", "行程"), plan.icon.accentColor)
             }
         case .ongoing:
-            ("いま開催中", FoamTheme.warmAccent)
+            (OHText("いま開催中", "進行中"), FoamTheme.warmAccent)
         case .past:
-            ("おもいで", FoamTheme.ink.opacity(0.68))
+            (OHText("おもいで", "回憶"), FoamTheme.ink.opacity(0.68))
         }
 
         VStack(alignment: .leading, spacing: 12) {
@@ -236,7 +226,7 @@ struct PlanEventDetailSheet: View {
                             .font(FoamFont.bold(13, relativeTo: .caption))
                             .foregroundStyle(FoamTheme.ink.opacity(0.74))
                         if plan.spanDayCount > 1 {
-                            Text("(\(plan.spanDayCount)日間)")
+                            Text(OHText("(\(plan.spanDayCount)日間)", "（共 \(plan.spanDayCount) 天）"))
                                 .font(FoamFont.bold(11.5, relativeTo: .caption2))
                                 .foregroundStyle(FoamTheme.ink.opacity(0.55))
                         }
@@ -261,11 +251,11 @@ struct PlanEventDetailSheet: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
                     if recordedSeconds > 0 {
-                        statPill(icon: "clock.fill", text: "いっしょに \(FoamTheme.duration(recordedSeconds))", tint: FoamTheme.warmAccent)
+                        statPill(icon: "clock.fill", text: OHText("いっしょに \(FoamTheme.duration(recordedSeconds))", "相處時間 \(FoamTheme.duration(recordedSeconds))"), tint: FoamTheme.warmAccent)
                     }
-                    statPill(icon: "photo.on.rectangle", text: "写真・動画 \(mediaCount)件", tint: plan.icon.accentColor)
+                    statPill(icon: "photo.on.rectangle", text: OHText("写真・動画 \(mediaCount)件", "照片與影片 \(mediaCount) 項"), tint: plan.icon.accentColor)
                     if placeCount > 0 {
-                        statPill(icon: "mappin.and.ellipse", text: "場所 \(placeCount)件", tint: FoamTheme.warmAccent)
+                        statPill(icon: "mappin.and.ellipse", text: OHText("場所 \(placeCount)件", "地點 \(placeCount) 處"), tint: FoamTheme.warmAccent)
                     }
                 }
             }
@@ -304,7 +294,7 @@ struct PlanEventDetailSheet: View {
 
         VStack(alignment: .leading, spacing: 10) {
             HStack {
-                Label(kind == .todo ? "やりたいこと" : "持ち物リスト", systemImage: kind.symbolName)
+                Label(kind == .todo ? OHText("やりたいこと", "想做的事") : OHText("持ち物リスト", "攜帶物品清單"), systemImage: kind.symbolName)
                     .font(FoamFont.bold(14.5, relativeTo: .subheadline))
                     .foregroundStyle(FoamTheme.ink)
 
@@ -325,7 +315,7 @@ struct PlanEventDetailSheet: View {
                     HStack(spacing: 4) {
                         Image(systemName: "plus")
                             .font(.system(size: 10.5, weight: .bold))
-                        Text("追加")
+                        Text(OHText("追加", "新增"))
                             .font(FoamFont.bold(11.5, relativeTo: .caption2))
                     }
                     .foregroundStyle(tint)
@@ -343,7 +333,7 @@ struct PlanEventDetailSheet: View {
                 Button {
                     composerRoute = PlanChecklistComposerRoute(kind: kind)
                 } label: {
-                    Text(kind == .todo ? "「+ 追加」からやりたいことを追加できます" : "「+ 追加」から持ち物を追加できます")
+                    Text(kind == .todo ? OHText("「+ 追加」からやりたいことを追加できます", "點「＋ 新增」加入想做的事") : OHText("「+ 追加」から持ち物を追加できます", "點「＋ 新增」加入要帶的物品"))
                         .font(FoamFont.regular(12.5, relativeTo: .caption))
                         .foregroundStyle(FoamTheme.ink.opacity(0.54))
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -394,7 +384,7 @@ struct PlanEventDetailSheet: View {
     @ViewBuilder
     private func placesSection(places: [DayPlaceTag]) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("訪れた場所")
+            Text(OHText("訪れた場所", "去過的地方"))
                 .font(FoamFont.bold(15, relativeTo: .subheadline))
                 .foregroundStyle(FoamTheme.ink)
                 .padding(.horizontal, 2)
@@ -441,31 +431,28 @@ struct PlanEventDetailSheet: View {
 
     @ViewBuilder
     private func mediaSection(plan: PairPlanEvent, allMedia: [DayPhotoAttachment]) -> some View {
-        let importing = isImporting
+        let importing = model.mediaImportProgress != nil
         let todayKey = EncounterCalendarAggregator.dayKey(for: .now)
         let status = plan.lifecycleStatus(asOfDayKey: todayKey)
         let dayKeys = availableDayKeys(for: plan, media: allMedia)
-        let filtered = selectedMediaDayFilter.map { dayKey in allMedia.filter { $0.dayKey == dayKey } } ?? allMedia
+        let filtered = selectedMediaDayFilter.map { dayKey in allMedia.filter { $0.visibleDayKeys.contains(dayKey) } } ?? allMedia
 
         VStack(alignment: .leading, spacing: 10) {
             HStack {
-                Text("写真・動画")
+                Text(OHText("写真・動画", "照片與影片"))
                     .font(FoamFont.bold(15.5, relativeTo: .headline))
                     .foregroundStyle(FoamTheme.ink)
-                Text("\(filtered.count)件")
+                Text(OHText("\(filtered.count)件", "\(filtered.count) 項"))
                     .font(FoamFont.bold(12, relativeTo: .caption))
                     .foregroundStyle(FoamTheme.ink.opacity(0.58))
 
                 Spacer()
 
-                PhotosPicker(
-                    selection: $pickerItems,
-                    matching: .any(of: [.images, .videos])
-                ) {
+                MediaPickerButton(destination: .init(dayKey: selectedMediaDayFilter, planID: plan.id, fallbackDayKey: plan.startDayKey), onLimit: { paywallTrigger = $0 }) {
                     HStack(spacing: 4) {
                         Image(systemName: "plus")
                             .font(.system(size: 11, weight: .bold))
-                        Text("追加")
+                        Text(OHText("追加", "新增"))
                             .font(FoamFont.bold(12, relativeTo: .caption))
                     }
                     .foregroundStyle(.white)
@@ -479,11 +466,11 @@ struct PlanEventDetailSheet: View {
             if dayKeys.count > 1 || selectedMediaDayFilter != nil {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 6) {
-                        dayFilterChip(title: "すべて (\(allMedia.count))", isSelected: selectedMediaDayFilter == nil) {
+                        dayFilterChip(title: OHText("すべて (\(allMedia.count))", "全部（\(allMedia.count)）"), isSelected: selectedMediaDayFilter == nil) {
                             selectedMediaDayFilter = nil
                         }
                         ForEach(dayKeys, id: \.self) { dayKey in
-                            let count = allMedia.count { $0.dayKey == dayKey }
+                            let count = allMedia.count { $0.visibleDayKeys.contains(dayKey) }
                             dayFilterChip(
                                 title: count > 0 ? "\(shortMonthDayTitle(dayKey)) (\(count))" : shortMonthDayTitle(dayKey),
                                 isSelected: selectedMediaDayFilter == dayKey
@@ -495,6 +482,7 @@ struct PlanEventDetailSheet: View {
                 }
             }
 
+            PhotoLibraryExportButton(photos: allMedia, plan: plan)
             MediaTransferProgressBanner()
 
             if filtered.isEmpty {
@@ -504,18 +492,18 @@ struct PlanEventDetailSheet: View {
                         .foregroundStyle(plan.icon.accentColor)
                     Text(
                         selectedMediaDayFilter != nil
-                            ? "この日の写真・動画はありません"
-                            : (status == .upcoming ? "予定日が近づいたら写真が増えていきます" : "この期間の写真・動画がまだありません")
+                            ? OHText("この日の写真・動画はありません", "當天沒有照片或影片")
+                            : (status == .upcoming ? OHText("予定日が近づいたら写真が増えていきます", "隨著行程日期接近，這裡會陸續出現照片") : OHText("この期間の写真・動画がまだありません", "這段期間還沒有照片或影片"))
                     )
                         .font(FoamFont.bold(14, relativeTo: .subheadline))
                         .foregroundStyle(FoamTheme.ink)
                     if selectedMediaDayFilter != nil {
-                        Button("すべて表示") {
+                        Button(OHText("すべて表示", "顯示全部")) {
                             selectedMediaDayFilter = nil
                         }
                         .buttonStyle(FoamCardActionStyle(fullWidth: false))
                     } else {
-                        Text("「+ 追加」からこのアルバムに直接写真や動画を追加したり、\(plan.formattedDateRange)に撮影・追加すると自動でまとまります。")
+                        Text(OHText("「+ 追加」からこのアルバムに直接写真や動画を追加したり、\(plan.formattedDateRange)に撮影・追加すると自動でまとまります。", "點「＋ 新增」就能直接把照片或影片加入這本相簿。在 \(plan.formattedDateRange) 拍攝並加入的照片和影片也會自動整理到這裡。"))
                             .font(FoamFont.regular(12.5, relativeTo: .caption))
                             .foregroundStyle(FoamTheme.ink.opacity(0.68))
                             .multilineTextAlignment(.center)
@@ -617,27 +605,32 @@ struct PlanEventDetailSheet: View {
         .buttonStyle(.plain)
         .contextMenu {
             Button {
+                editingTagsPhoto = item
+            } label: {
+                Label(OHText("タグを編集", "編輯標籤"), systemImage: "tag")
+            }
+            Button {
                 editingLocationPhoto = item
             } label: {
-                Label(item.coordinate == nil ? "場所を検索してつける" : "店舗・位置を調整", systemImage: "mappin.and.ellipse")
+                Label(item.coordinate == nil ? OHText("場所を検索してつける", "搜尋並加入地點") : OHText("店舗・位置を調整", "調整店家或位置"), systemImage: "mappin.and.ellipse")
             }
             if let coord = item.coordinate, let onFocusMapCoordinate {
                 Button {
                     dismiss()
                     onFocusMapCoordinate(coord)
                 } label: {
-                    Label("地図で見る", systemImage: "map.fill")
+                    Label(OHText("地図で見る", "在地圖上查看"), systemImage: "map.fill")
                 }
             }
             Button {
-                model.excludeMedia(id: item.id, fromPlanID: plan.id)
+                model.setPlanLinked(id: item.id, planID: plan.id, linked: false)
             } label: {
-                Label("このアルバムから外す", systemImage: "folder.badge.minus")
+                Label(OHText("このアルバムから外す", "從這本相簿移除"), systemImage: "folder.badge.minus")
             }
             Button(role: .destructive) {
                 model.deleteDayPhoto(id: item.id)
             } label: {
-                Label("削除", systemImage: "trash")
+                Label(OHText("削除", "刪除"), systemImage: "trash")
             }
         }
     }
@@ -657,7 +650,7 @@ struct PlanEventDetailSheet: View {
     }
 
     private func availableDayKeys(for plan: PairPlanEvent, media: [DayPhotoAttachment]) -> [String] {
-        var set = Set(media.map(\.dayKey))
+        var set = Set(media.flatMap { $0.visibleDayKeys })
         if plan.spanDayCount <= 14 {
             set.formUnion(plan.dayKeys())
         }

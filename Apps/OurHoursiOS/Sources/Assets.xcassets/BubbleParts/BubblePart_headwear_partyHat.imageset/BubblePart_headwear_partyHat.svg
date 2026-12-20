@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="184.32" height="184.32" viewBox="0 0 184.32 184.32">
+  <defs>
+    <linearGradient id="phBlue" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#8CE0FF"/>
+      <stop offset="60%" stop-color="#4CB8FA"/>
+      <stop offset="100%" stop-color="#2D8CE0"/>
+    </linearGradient>
+  </defs>
+  <g transform="translate(28.16, 28.16)">
+    <g transform="translate(65, 14) rotate(10)">
+      <path d="M -17 3 L -2 -25 Q 0 -27 2 -25 L 17 3 Q 0 8 -17 3 Z" fill="url(#phBlue)" stroke="#2463A6" stroke-width="2.0" stroke-linejoin="round"/>
+      <circle cx="-5" cy="-7" r="2.7" fill="#FFE666"/>
+      <circle cx="5" cy="-11" r="2.5" fill="#FF92BA"/>
+      <circle cx="2" cy="-2" r="2.6" fill="#FFFFFF"/>
+      <circle cx="-2" cy="-16" r="2.0" fill="#A6F5C8"/>
+      <path d="M -19 2 C -15 7, -9 7, -5 4 C -1 8, 5 8, 9 4 C 13 7, 17 6, 19 2" fill="none" stroke="#FFFFFF" stroke-width="4.2" stroke-linecap="round"/>
+      <path d="M -19 2 C -15 7, -9 7, -5 4 C -1 8, 5 8, 9 4 C 13 7, 17 6, 19 2" fill="none" stroke="#809BB8" stroke-opacity="0.5" stroke-width="1.2" stroke-linecap="round"/>
+      <circle cx="0" cy="-28" r="5.5" fill="#FFE266" stroke="#BA8514" stroke-width="1.7"/>
+    </g>
+  </g>
+</svg>

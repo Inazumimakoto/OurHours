@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="184.32" height="184.32" viewBox="0 0 184.32 184.32">
+  <defs>
+    <linearGradient id="haloGold" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFF5A8"/>
+      <stop offset="50%" stop-color="#F9C94A"/>
+      <stop offset="100%" stop-color="#DA9820"/>
+    </linearGradient>
+  </defs>
+  <g transform="translate(28.16, 28.16)">
+    <ellipse cx="64" cy="-3" rx="31" ry="8.5" fill="none" stroke="#FFE26E" stroke-opacity="0.42" stroke-width="9"/>
+    <path d="M 33 -3 A 31 8.5 0 1 0 95 -3 A 31 8.5 0 1 0 33 -3 Z M 40 -3 A 24 4.4 0 1 1 88 -3 A 24 4.4 0 1 1 40 -3 Z" fill="url(#haloGold)" fill-rule="evenodd" stroke="#B67B14" stroke-width="1.8" stroke-linejoin="round"/>
+    <path d="M 41 -7.5 A 26 5.5 0 0 1 78 -8" fill="none" stroke="#FFFFFF" stroke-opacity="0.88" stroke-width="1.8" stroke-linecap="round"/>
+    <path d="M 96 -10 Q 96 -6 100 -6 Q 96 -6 96 -2 Q 96 -6 92 -6 Q 96 -6 96 -10 Z" fill="#FFFFFF" stroke="#E8B844" stroke-width="0.6"/>
+    <circle cx="30" cy="-9" r="2.0" fill="#FFF7C8"/>
+  </g>
+</svg>

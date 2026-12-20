@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="184.32" height="184.32" viewBox="0 0 184.32 184.32">
+  <defs>
+    <linearGradient id="monocleLens" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#BAF4FF" stop-opacity="0.52"/>
+      <stop offset="55%" stop-color="#E2D6FF" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.45"/>
+    </linearGradient>
+    <linearGradient id="monocleGold" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFF5A8"/>
+      <stop offset="50%" stop-color="#F9C94A"/>
+      <stop offset="100%" stop-color="#DA9820"/>
+    </linearGradient>
+  </defs>
+  <g transform="translate(28.16, 28.16)">
+    <path d="M 94.5 62 C 102 72, 101 84, 96 93" fill="none" stroke="#E5AF30" stroke-width="1.4" stroke-linecap="round"/>
+    <circle cx="97.8" cy="68" r="1.5" fill="#FFE680" stroke="#B67B14" stroke-width="0.7"/>
+    <circle cx="100.2" cy="76" r="1.5" fill="#FFE680" stroke="#B67B14" stroke-width="0.7"/>
+    <circle cx="99.3" cy="84" r="1.5" fill="#FFE680" stroke="#B67B14" stroke-width="0.7"/>
+    <circle cx="96.2" cy="92.5" r="2.1" fill="#9CEBFF" stroke="#B67B14" stroke-width="0.8"/>
+    <circle cx="81" cy="58.5" r="13.2" fill="url(#monocleLens)"/>
+    <path d="M 73 53 L 79 47" fill="none" stroke="#FFFFFF" stroke-opacity="0.86" stroke-width="2.4" stroke-linecap="round"/>
+    <path d="M 75.5 57.5 L 82.5 50.5" fill="none" stroke="#FFFFFF" stroke-opacity="0.65" stroke-width="1.3" stroke-linecap="round"/>
+    <circle cx="81" cy="58.5" r="13.2" fill="none" stroke="#A66D12" stroke-width="3.2"/>
+    <circle cx="81" cy="58.5" r="13.2" fill="none" stroke="#FFE174" stroke-width="1.6"/>
+    <circle cx="94.2" cy="60.5" r="2.4" fill="url(#monocleGold)" stroke="#A66D12" stroke-width="1.0"/>
+    <path d="M 92 46 Q 92 50 96 50 Q 92 50 92 54 Q 92 50 88 50 Q 92 50 92 46 Z" fill="#FFFFFF"/>
+  </g>
+</svg>

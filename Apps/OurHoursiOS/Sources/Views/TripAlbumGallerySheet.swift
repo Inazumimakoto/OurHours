@@ -1,5 +1,4 @@
 import OurHoursCore
-import PhotosUI
 import SwiftUI
 
 private struct TripAlbumViewerRoute: Identifiable {
@@ -17,11 +16,11 @@ struct TripAlbumGallerySheet: View {
     var onFocusMapCoordinate: ((GeoCoordinate) -> Void)? = nil
 
     @State private var selectedDayKey: String? = nil
-    @State private var pickerItems: [PhotosPickerItem] = []
-    @State private var isImporting = false
     @State private var viewerRoute: TripAlbumViewerRoute?
     @State private var editingLocationPhoto: DayPhotoAttachment?
+    @State private var editingTagsPhoto: DayPhotoAttachment?
     @State private var pendingMapCoordinateAfterViewer: GeoCoordinate?
+    @State private var paywallTrigger: PlusPaywallTrigger?
 
     private let gridColumns = Array(repeating: GridItem(.flexible(), spacing: 3), count: 3)
 
@@ -50,6 +49,7 @@ struct TripAlbumGallerySheet: View {
                             .padding(.bottom, 8)
                     }
 
+                    PhotoLibraryExportButton(photos: allMedia, plan: plan)
                     MediaTransferProgressBanner()
                         .padding(.horizontal, 16)
 
@@ -80,22 +80,6 @@ struct TripAlbumGallerySheet: View {
         .font(FoamFont.medium(16))
         .foregroundStyle(FoamTheme.ink)
         .preferredColorScheme(.light)
-        .onChange(of: pickerItems) { _, picked in
-            guard !picked.isEmpty, let plan else { return }
-            let itemsToImport = picked
-            pickerItems = []
-            Task {
-                isImporting = true
-                defer { isImporting = false }
-                await importPickedMediaItems(
-                    itemsToImport,
-                    dayKey: selectedDayKey,
-                    model: model,
-                    planID: plan.id,
-                    fallbackDayKey: selectedDayKey ?? plan.startDayKey
-                )
-            }
-        }
         .fullScreenCover(item: $viewerRoute, onDismiss: {
             if let coord = pendingMapCoordinateAfterViewer {
                 pendingMapCoordinateAfterViewer = nil
@@ -116,14 +100,14 @@ struct TripAlbumGallerySheet: View {
         }
         .sheet(item: $editingLocationPhoto) { photo in
             PlaceTagPickerSheet(
-                title: photo.coordinate == nil ? "場所を検索してつける" : "店舗・位置を調整",
+                title: photo.coordinate == nil ? OHText("場所を検索してつける", "搜尋並加入地點") : OHText("店舗・位置を調整", "調整店家或位置"),
                 photosOnDay: model.photos(forDayKey: photo.dayKey),
                 existingPlaceTagsOnDay: model.placeTags(forDayKey: photo.dayKey),
                 requiresCoordinate: true,
                 allowsMediaAttachment: false,
                 initialCoordinate: photo.coordinate,
                 initialName: photo.locationName,
-                submitButtonTitle: "保存"
+                submitButtonTitle: OHText("保存", "儲存")
             ) { result in
                 model.updateDayPhotoLocation(
                     id: photo.id,
@@ -133,13 +117,17 @@ struct TripAlbumGallerySheet: View {
                 )
             }
         }
+        .sheet(item: $editingTagsPhoto) { photo in
+            PhotoTagEditorSheet(photoID: photo.id)
+        }
+        .plusPaywallCover(item: $paywallTrigger)
     }
 
     @ViewBuilder
     private func topBar(plan: PairPlanEvent) -> some View {
-        let importing = isImporting
+        let importing = model.mediaImportProgress != nil
         HStack(spacing: 10) {
-            FoamRoundIconButton(accessibilityLabel: "戻る") {
+            FoamRoundIconButton(accessibilityLabel: OHText("戻る", "返回")) {
                 dismiss()
             } icon: {
                 FoamChevronIcon(direction: -1)
@@ -160,14 +148,11 @@ struct TripAlbumGallerySheet: View {
 
             Spacer(minLength: 4)
 
-            PhotosPicker(
-                selection: $pickerItems,
-                matching: .any(of: [.images, .videos])
-            ) {
+            MediaPickerButton(destination: .init(dayKey: selectedDayKey, planID: plan.id, fallbackDayKey: plan.startDayKey), onLimit: { paywallTrigger = $0 }) {
                 HStack(spacing: 4) {
                     Image(systemName: "plus")
                         .font(.system(size: 11, weight: .bold))
-                    Text("追加")
+                    Text(OHText("追加", "新增"))
                         .font(FoamFont.bold(12, relativeTo: .caption))
                 }
                 .foregroundStyle(.white)
@@ -182,12 +167,12 @@ struct TripAlbumGallerySheet: View {
     private func dayFilterRow(dayKeys: [String], allMedia: [DayPhotoAttachment]) -> some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 6) {
-                dayChip(title: "すべて (\(allMedia.count))", isSelected: selectedDayKey == nil) {
+                dayChip(title: OHText("すべて (\(allMedia.count))", "全部（\(allMedia.count)）"), isSelected: selectedDayKey == nil) {
                     selectedDayKey = nil
                 }
 
                 ForEach(dayKeys, id: \.self) { dayKey in
-                    let count = allMedia.count { $0.dayKey == dayKey }
+                    let count = allMedia.count { $0.visibleDayKeys.contains(dayKey) }
                     dayChip(
                         title: count > 0 ? "\(shortMonthDayTitle(dayKey)) (\(count))" : shortMonthDayTitle(dayKey),
                         isSelected: selectedDayKey == dayKey
@@ -273,56 +258,58 @@ struct TripAlbumGallerySheet: View {
         .buttonStyle(.plain)
         .contextMenu {
             Button {
+                editingTagsPhoto = item
+            } label: {
+                Label(OHText("タグを編集", "編輯標籤"), systemImage: "tag")
+            }
+            Button {
                 editingLocationPhoto = item
             } label: {
-                Label(item.coordinate == nil ? "場所を検索してつける" : "店舗・位置を調整", systemImage: "mappin.and.ellipse")
+                Label(item.coordinate == nil ? OHText("場所を検索してつける", "搜尋並加入地點") : OHText("店舗・位置を調整", "調整店家或位置"), systemImage: "mappin.and.ellipse")
             }
             if let coord = item.coordinate, let onFocusMapCoordinate {
                 Button {
                     dismiss()
                     onFocusMapCoordinate(coord)
                 } label: {
-                    Label("地図で見る", systemImage: "map.fill")
+                    Label(OHText("地図で見る", "在地圖上查看"), systemImage: "map.fill")
                 }
             }
             Button {
-                model.excludeMedia(id: item.id, fromPlanID: plan.id)
+                model.setPlanLinked(id: item.id, planID: plan.id, linked: false)
             } label: {
-                Label("このアルバムから外す", systemImage: "folder.badge.minus")
+                Label(OHText("このアルバムから外す", "從這本相簿移除"), systemImage: "folder.badge.minus")
             }
             Button(role: .destructive) {
                 model.deleteDayPhoto(id: item.id)
             } label: {
-                Label("削除", systemImage: "trash")
+                Label(OHText("削除", "刪除"), systemImage: "trash")
             }
         }
     }
 
     @ViewBuilder
     private func emptyStateCard(plan: PairPlanEvent, hasAnyMedia: Bool) -> some View {
-        let importing = isImporting
+        let importing = model.mediaImportProgress != nil
         VStack(spacing: 10) {
             Image(systemName: "photo.on.rectangle.angled")
                 .font(.system(size: 28, weight: .semibold))
                 .foregroundStyle(plan.icon.accentColor)
-            Text(hasAnyMedia ? "この日に登録された写真・動画はありません" : "まだ写真・動画がありません")
+            Text(hasAnyMedia ? OHText("この日に登録された写真・動画はありません", "當天還沒加入照片或影片") : OHText("まだ写真・動画がありません", "還沒有照片或影片"))
                 .font(FoamFont.bold(15, relativeTo: .subheadline))
                 .foregroundStyle(FoamTheme.ink)
-            Text("「+ 追加」から写真や動画を追加すると、\(plan.title)のアルバムに並びます。")
+            Text(OHText("「+ 追加」から写真や動画を追加すると、\(plan.title)のアルバムに並びます。", "點「＋ 新增」加入照片或影片，就能在「\(plan.title)」相簿裡看到。"))
                 .font(FoamFont.regular(12.5, relativeTo: .caption))
                 .foregroundStyle(FoamTheme.ink.opacity(0.68))
                 .multilineTextAlignment(.center)
             if hasAnyMedia {
-                Button("すべて表示") {
+                Button(OHText("すべて表示", "顯示全部")) {
                     selectedDayKey = nil
                 }
                 .buttonStyle(FoamCardActionStyle(fullWidth: false))
             } else {
-                PhotosPicker(
-                    selection: $pickerItems,
-                    matching: .any(of: [.images, .videos])
-                ) {
-                    Label("写真・動画を追加", systemImage: "plus")
+                MediaPickerButton(destination: .init(dayKey: selectedDayKey, planID: plan.id, fallbackDayKey: plan.startDayKey), onLimit: { paywallTrigger = $0 }) {
+                    Label(OHText("写真・動画を追加", "新增照片與影片"), systemImage: "plus")
                         .font(FoamFont.bold(14, relativeTo: .subheadline))
                         .foregroundStyle(.white)
                         .padding(.horizontal, 16)
@@ -349,7 +336,7 @@ struct TripAlbumGallerySheet: View {
     }
 
     private func availableDayKeys(for plan: PairPlanEvent, media: [DayPhotoAttachment]) -> [String] {
-        var set = Set(media.map(\.dayKey))
+        var set = Set(media.flatMap { $0.visibleDayKeys })
         if plan.spanDayCount <= 14 {
             set.formUnion(plan.dayKeys())
         }
@@ -358,7 +345,7 @@ struct TripAlbumGallerySheet: View {
 
     private func filteredMedia(in media: [DayPhotoAttachment]) -> [DayPhotoAttachment] {
         guard let selectedDayKey else { return media }
-        return media.filter { $0.dayKey == selectedDayKey }
+        return media.filter { $0.visibleDayKeys.contains(selectedDayKey) }
     }
 
     private func shortMonthDayTitle(_ dayKey: String) -> String {

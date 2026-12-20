@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="184.32" height="184.32" viewBox="0 0 184.32 184.32">
+  <defs>
+    <linearGradient id="txWhite" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="65%" stop-color="#F0F5FC"/>
+      <stop offset="100%" stop-color="#D9E5F5"/>
+    </linearGradient>
+    <linearGradient id="txBlue" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#7CC8FF"/>
+      <stop offset="100%" stop-color="#3C8DE0"/>
+    </linearGradient>
+  </defs>
+  <g transform="translate(28.16, 28.16)">
+    <path d="M 26 99 C 39 109, 89 109, 102 99 C 105 111, 100 124, 92 128 C 76 135, 52 135, 36 128 C 28 124, 23 111, 26 99 Z" fill="url(#txWhite)" stroke="#62789E" stroke-width="2.0" stroke-linejoin="round"/>
+    <path d="M 41 104 L 64 125 L 87 104" fill="#E3EEFC" stroke="#62789E" stroke-width="1.7" stroke-linejoin="round"/>
+    <path d="M 35 103 L 49 114 L 44 119 L 61 126" fill="none" stroke="#7A94BD" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M 93 103 L 79 114 L 84 119 L 67 126" fill="none" stroke="#7A94BD" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+    <polygon points="79,119 86,116 88,121 80,122" fill="#6BBFFF" stroke="#3678BD" stroke-width="1.0" stroke-linejoin="round"/>
+    <circle cx="64" cy="128.5" r="2.2" fill="#FFD966" stroke="#9C6A10" stroke-width="1.0"/>
+    <path d="M 60 112 C 53 107, 46 108, 46 113 C 46 118, 53 119, 60 115 Z" fill="url(#txBlue)" stroke="#2864A8" stroke-width="1.7" stroke-linejoin="round"/>
+    <path d="M 68 112 C 75 107, 82 108, 82 113 C 82 118, 75 119, 68 115 Z" fill="url(#txBlue)" stroke="#2864A8" stroke-width="1.7" stroke-linejoin="round"/>
+    <rect x="60.2" y="110.2" width="7.6" height="7.2" rx="3.2" fill="#A6DAFF" stroke="#2864A8" stroke-width="1.6"/>
+  </g>
+</svg>

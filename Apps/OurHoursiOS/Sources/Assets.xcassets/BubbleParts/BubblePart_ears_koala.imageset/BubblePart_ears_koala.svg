@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="184.32" height="184.32" viewBox="0 0 184.32 184.32">
+  <defs>
+    <linearGradient id="koalaOut" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#D7DCE8"/>
+      <stop offset="60%" stop-color="#B9C2D6"/>
+      <stop offset="100%" stop-color="#9CA7BF"/>
+    </linearGradient>
+    <radialGradient id="koalaIn" cx="45%" cy="45%" r="60%">
+      <stop offset="0%" stop-color="#FFFDFB"/>
+      <stop offset="75%" stop-color="#F6EFEA"/>
+      <stop offset="100%" stop-color="#E7DDE2"/>
+    </radialGradient>
+  </defs>
+  <g transform="translate(28.16, 28.16)">
+    <g>
+      <path d="M 35 16 C 28 5, 16 4, 10 10 C 6 10, 2 15, 4 21 C 0 26, 2 34, 8 36 C 8 42, 16 46, 24 42 C 30 40, 35 34, 37 26 Z" fill="url(#koalaOut)" stroke="#5E6882" stroke-width="2.2" stroke-linejoin="round"/>
+      <path d="M 29 21 C 24 14, 15 14, 13 20 C 10 23, 11 30, 16 32 C 17 36, 24 37, 29 33 C 31 30, 31 24, 29 21 Z" fill="url(#koalaIn)"/>
+      <path d="M 18 22 Q 21 19 25 22" fill="none" stroke="#D5C8CC" stroke-width="1.4" stroke-linecap="round"/>
+    </g>
+    <g transform="translate(128, 0) scale(-1, 1)">
+      <path d="M 35 16 C 28 5, 16 4, 10 10 C 6 10, 2 15, 4 21 C 0 26, 2 34, 8 36 C 8 42, 16 46, 24 42 C 30 40, 35 34, 37 26 Z" fill="url(#koalaOut)" stroke="#5E6882" stroke-width="2.2" stroke-linejoin="round"/>
+      <path d="M 29 21 C 24 14, 15 14, 13 20 C 10 23, 11 30, 16 32 C 17 36, 24 37, 29 33 C 31 30, 31 24, 29 21 Z" fill="url(#koalaIn)"/>
+      <path d="M 18 22 Q 21 19 25 22" fill="none" stroke="#D5C8CC" stroke-width="1.4" stroke-linecap="round"/>
+    </g>
+  </g>
+</svg>

@@ -86,6 +86,7 @@ public struct JournalSnapshot: Codable, Sendable, Equatable {
     public var deletedMemoDays: [String: Date]
     public var deletedRoleMemoKeys: [String: Date]
 
+    public var roleCycles: [String: SyncedCycleData]
     public var roleProfiles: [String: SyncedRoleProfile]
     public var anniversary: SyncedAnniversary?
 
@@ -95,6 +96,8 @@ public struct JournalSnapshot: Codable, Sendable, Equatable {
     public var deletedDayPlaceTags: [UUID: Date]
     public var planEvents: [PairPlanEvent]
     public var deletedPlanEvents: [UUID: Date]
+    public var wishItems: [PairWishItem]
+    public var deletedWishItems: [UUID: Date]
 
     public func profile(for role: PeerRole) -> SyncedRoleProfile? {
         roleProfiles[role.shortCode]
@@ -119,6 +122,7 @@ public struct JournalSnapshot: Codable, Sendable, Equatable {
         case dailyMemos
         case roleDailyMemos
         case deletedManualRecords
+        case roleCycles
         case roleProfiles
         case anniversary
         case deletedSessionOverrides
@@ -130,6 +134,8 @@ public struct JournalSnapshot: Codable, Sendable, Equatable {
         case deletedDayPlaceTags
         case planEvents
         case deletedPlanEvents
+        case wishItems
+        case deletedWishItems
     }
 
     public init(
@@ -139,6 +145,7 @@ public struct JournalSnapshot: Codable, Sendable, Equatable {
         deletedManualRecords: [UUID: Date] = [:],
         deletedMemoDays: [String: Date] = [:],
         deletedSessionOverrides: [UUID: Date] = [:],
+        roleCycles: [String: SyncedCycleData] = [:],
         roleProfiles: [String: SyncedRoleProfile] = [:],
         anniversary: SyncedAnniversary? = nil,
         dayPhotos: [DayPhotoAttachment] = [],
@@ -148,8 +155,11 @@ public struct JournalSnapshot: Codable, Sendable, Equatable {
         roleDailyMemos: [String: DailyMemo] = [:],
         deletedRoleMemoKeys: [String: Date] = [:],
         planEvents: [PairPlanEvent] = [],
-        deletedPlanEvents: [UUID: Date] = [:]
+        deletedPlanEvents: [UUID: Date] = [:],
+        wishItems: [PairWishItem] = [],
+        deletedWishItems: [UUID: Date] = [:]
     ) {
+        self.roleCycles = roleCycles
         self.roleProfiles = roleProfiles
         self.anniversary = anniversary
         self.manualRecords = manualRecords
@@ -166,10 +176,13 @@ public struct JournalSnapshot: Codable, Sendable, Equatable {
         self.deletedDayPlaceTags = deletedDayPlaceTags
         self.planEvents = planEvents
         self.deletedPlanEvents = deletedPlanEvents
+        self.wishItems = wishItems
+        self.deletedWishItems = deletedWishItems
     }
 
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.roleCycles = try container.decodeIfPresent([String: SyncedCycleData].self, forKey: .roleCycles) ?? [:]
         self.roleProfiles = try container.decodeIfPresent([String: SyncedRoleProfile].self, forKey: .roleProfiles) ?? [:]
         self.anniversary = try container.decodeIfPresent(SyncedAnniversary.self, forKey: .anniversary)
         self.manualRecords = try container.decodeIfPresent([ManualEncounterRecord].self, forKey: .manualRecords) ?? []
@@ -186,18 +199,22 @@ public struct JournalSnapshot: Codable, Sendable, Equatable {
         self.deletedDayPlaceTags = try container.decodeIfPresent([UUID: Date].self, forKey: .deletedDayPlaceTags) ?? [:]
         self.planEvents = try container.decodeIfPresent([PairPlanEvent].self, forKey: .planEvents) ?? []
         self.deletedPlanEvents = try container.decodeIfPresent([UUID: Date].self, forKey: .deletedPlanEvents) ?? [:]
+        self.wishItems = try container.decodeIfPresent([PairWishItem].self, forKey: .wishItems) ?? []
+        self.deletedWishItems = try container.decodeIfPresent([UUID: Date].self, forKey: .deletedWishItems) ?? [:]
     }
 }
 
 extension JournalSnapshot {
     public func scoped(to pairID: UUID, allowedSessionIDs: Set<UUID>? = nil) -> JournalSnapshot {
         var result = self
+        result.roleCycles = roleCycles.filter { $0.value.pairID == pairID }
         result.manualRecords = manualRecords.filter { $0.pairID == nil || $0.pairID == pairID }
         result.dailyMemos = dailyMemos.filter { $0.value.pairID == nil || $0.value.pairID == pairID }
         result.roleDailyMemos = roleDailyMemos.filter { $0.value.pairID == nil || $0.value.pairID == pairID }
         result.dayPhotos = dayPhotos.filter { $0.pairID == nil || $0.pairID == pairID }
         result.dayPlaceTags = dayPlaceTags.filter { $0.pairID == nil || $0.pairID == pairID }
         result.planEvents = planEvents.filter { $0.pairID == nil || $0.pairID == pairID }
+        result.wishItems = wishItems.filter { $0.pairID == nil || $0.pairID == pairID }
         result.sessionOverrides = sessionOverrides.filter { id, entry in
             entry.pairID == pairID || (entry.pairID == nil && (allowedSessionIDs?.contains(id) ?? true))
         }
@@ -227,9 +244,24 @@ extension JournalSnapshot {
             return DayPhotoAttachment(
                 id: photo.id, pairID: pairID, dayKey: photo.dayKey, authorRole: photo.authorRole,
                 mediaKind: photo.mediaKind, durationSeconds: photo.durationSeconds,
+                linkedDayKeys: photo.linkedDayKeys,
+                linkedDayKeyAddedAt: photo.linkedDayKeyAddedAt,
+                removedLinkedDayKeys: photo.removedLinkedDayKeys,
+                linkedPlanIDs: photo.linkedPlanIDs,
+                linkedPlanAddedAt: photo.linkedPlanAddedAt,
+                removedLinkedPlans: photo.removedLinkedPlans,
+                linkedPlaceTagIDs: photo.linkedPlaceTagIDs,
+                linkedPlaceTagAddedAt: photo.linkedPlaceTagAddedAt,
+                removedLinkedPlaceTags: photo.removedLinkedPlaceTags,
+                contentFingerprint: photo.contentFingerprint,
                 thumbnailAssetID: photo.thumbnailAssetID, placeTagID: photo.placeTagID,
                 coordinate: photo.coordinate, capturedAt: photo.capturedAt, locationName: photo.locationName,
                 planID: photo.planID, excludedPlanIDs: photo.excludedPlanIDs,
+                tags: photo.tags,
+                locationUpdatedAt: photo.locationUpdatedAt,
+                planUpdatedAt: photo.planUpdatedAt,
+                tagAddedAt: photo.tagAddedAt,
+                removedTags: photo.removedTags,
                 createdAt: photo.createdAt, updatedAt: photo.updatedAt
             )
         }
@@ -246,7 +278,23 @@ extension JournalSnapshot {
                 id: plan.id, pairID: pairID, title: plan.title,
                 startDayKey: plan.startDayKey, endDayKey: plan.endDayKey,
                 icon: plan.icon, memo: plan.memo, checklist: plan.checklist,
+                deletedChecklistItemIDs: plan.deletedChecklistItemIDs,
+                detailsUpdatedAt: plan.detailsUpdatedAt,
                 authorRole: plan.authorRole, createdAt: plan.createdAt, updatedAt: plan.updatedAt
+            )
+        }
+        result.wishItems = wishItems.map { wish in
+            guard wish.pairID == nil else { return wish }
+            return PairWishItem(
+                id: wish.id, pairID: pairID, title: wish.title, category: wish.category,
+                isCompleted: wish.isCompleted, completedDayKey: wish.completedDayKey,
+                linkedPhotoIDs: wish.linkedPhotoIDs,
+                linkedPhotoAddedAt: wish.linkedPhotoAddedAt,
+                removedLinkedPhotoIDs: wish.removedLinkedPhotoIDs,
+                note: wish.note,
+                detailsUpdatedAt: wish.detailsUpdatedAt,
+                completionUpdatedAt: wish.completionUpdatedAt,
+                authorRole: wish.authorRole, createdAt: wish.createdAt, updatedAt: wish.updatedAt
             )
         }
         result.sessionOverrides = sessionOverrides.mapValues { entry in

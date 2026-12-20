@@ -21,6 +21,9 @@ public enum BLEConstants {
     public static let isDebugChannel = false
     #endif
 
+    public static let backgroundWakeMinimumIntervalSeconds: TimeInterval = 60
+    public static let peripheralReauthBurstWindowSeconds: TimeInterval = 60
+    public static let peripheralReauthCooldownBaseSeconds: TimeInterval = 30
     public static let authTimeoutSeconds: TimeInterval = 6
     public static let launchReconnectGraceSeconds: TimeInterval = 25
     public static let activeSessionHeartbeatSeconds: TimeInterval = 180

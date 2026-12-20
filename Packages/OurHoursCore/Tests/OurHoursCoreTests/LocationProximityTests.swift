@@ -221,6 +221,39 @@ struct LocationProximityTests {
         #expect(noise.isEmpty)
     }
 
+    @Test func duplicatePointWritesOnlyWhenAccuracyImproves() throws {
+        let directory = URL.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = LocationTimelineStore(directory: directory)
+        let file = directory.appendingPathComponent("location_timeline.json")
+        let start = Date(timeIntervalSince1970: 1_700_000_000)
+        let day = LocationDayKey.utcDayKey(for: start)
+        func point(at offset: TimeInterval, accuracy: Double) -> LocationPointSample {
+            LocationPointSample(timestamp: start.addingTimeInterval(offset), latitude: 35, longitude: 135,
+                                horizontalAccuracy: accuracy, source: .foregroundFix)
+        }
+
+        let first = try store.recordPoint(point(at: 0, accuracy: 20), role: .partnerA, now: start)
+        let bytes = try Data(contentsOf: file)
+        // Backdate the file to distinguish even an immediate, byte-identical rewrite.
+        try FileManager.default.setAttributes([.modificationDate: start], ofItemAtPath: file.path)
+        for accuracy in [30.0, 20] {
+            let duplicate = point(at: 179, accuracy: accuracy)
+            let snapshot = try store.recordPoint(duplicate, role: .partnerA, now: duplicate.timestamp)
+            #expect(snapshot == first)
+            #expect(snapshot.localBuckets[day]?.updatedAt == start)
+            #expect(try Data(contentsOf: file) == bytes)
+            let attributes = try FileManager.default.attributesOfItem(atPath: file.path)
+            #expect(attributes[.modificationDate] as? Date == start)
+        }
+
+        let better = point(at: 179, accuracy: 5)
+        let updated = try store.recordPoint(better, role: .partnerA, now: better.timestamp)
+        #expect(updated.localBuckets[day]?.points == [better])
+        #expect(updated.localBuckets[day]?.updatedAt == better.timestamp)
+        #expect(try store.load() == updated)
+    }
+
     @Test func timelineStoreUpdatesVisitDepartureAndRetainsMatchedHistoryPast14Days() throws {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("OurHoursLocTest-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: dir) }
@@ -277,7 +310,7 @@ struct LocationProximityTests {
             averageDistanceMeters: 18
         )
 
-        // Partial overlap: BLE 19:00-19:40 + Location 19:00-21:00 -> union must equal exact 2 hours (7200s)
+        // Partial overlap: BLE 19:00-19:40 + Location 19:00-21:00 -> coalesced union must equal exact 2 hours (7200s)
         let summary = EncounterCalendarAggregator.daySummary(
             for: start,
             autoSessions: [ble],
@@ -286,7 +319,7 @@ struct LocationProximityTests {
             calendar: cal
         )
         #expect(summary.totalRecordedSeconds == 7_200)
-        #expect(summary.slices.count == 2)
+        #expect(summary.slices.count == 1)
 
         // Location completely covered by BLE -> no duplicate slice emitted
         let fullBle = EncounterSession(

@@ -13,6 +13,7 @@ struct CalendarView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Binding var displayedMonth: Date
     @Binding var pendingRoute: SelectedDayRoute?
+    @Binding var isTabBarCollapsed: Bool
     var onFocusMapCoordinate: ((GeoCoordinate) -> Void)? = nil
 
     @State private var selectedRoute: SelectedDayRoute?
@@ -49,7 +50,7 @@ struct CalendarView: View {
 
         let monthCluster = HStack(spacing: 10) {
             monthButton(-1)
-            Text(currentFirst.formatted(.dateTime.year().month().locale(Locale(identifier: "ja_JP"))))
+            Text(currentFirst.formatted(.dateTime.year().month().locale(Locale(identifier: OHText("ja_JP", "zh_Hant_TW")))))
                 .font(FoamFont.bold(24, relativeTo: .title))
                 .lineLimit(1)
                 .minimumScaleFactor(0.72)
@@ -61,7 +62,7 @@ struct CalendarView: View {
             guard !isAnimatingCommit else { return }
             jumpToCurrentMonth(from: currentFirst)
         } label: {
-            Text("今日")
+            Text(OHText("今日", "今天"))
                 .font(FoamFont.bold(13, relativeTo: .caption))
                 .foregroundStyle(FoamTheme.ink)
                 .padding(.horizontal, 11)
@@ -79,7 +80,7 @@ struct CalendarView: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(CalendarBounceButtonStyle())
-        .accessibilityLabel("今月に戻る")
+        .accessibilityLabel(OHText("今月に戻る", "回到本月"))
         .fixedSize()
         .transition(.scale(scale: 0.82).combined(with: .opacity))
 
@@ -116,7 +117,7 @@ struct CalendarView: View {
                 HStack(spacing: 16) {
                     let seconds = summaries.values.reduce(0) { $0 + $1.totalRecordedSeconds }
                     let days = summaries.values.count { !$0.slices.isEmpty }
-                    Text("\(isCurrentMonth ? "今月" : "月合計") \(FoamTheme.duration(seconds)) · \(days)日")
+                    Text(OHText("\(isCurrentMonth ? "今月" : "月合計") \(FoamTheme.duration(seconds)) · \(days)日", "\(isCurrentMonth ? "本月" : "當月合計") \(FoamTheme.duration(seconds)) · \(days) 天"))
                         .font(FoamFont.bold(15, relativeTo: .subheadline))
                         .foamCloudSurface(isTogether: model.isTogetherNow, compact: true)
 
@@ -135,7 +136,7 @@ struct CalendarView: View {
                         .overlay { FoamPlusIcon() }
                     }
                     .buttonStyle(CalendarBounceButtonStyle())
-                    .accessibilityLabel("記録を追加")
+                    .accessibilityLabel(OHText("記録を追加", "新增紀錄"))
                 }
 
                 ZStack(alignment: .top) {
@@ -146,6 +147,7 @@ struct CalendarView: View {
                         monthEpoch: monthEpoch,
                         transitionDirection: transitionDirection,
                         reduceMotion: reduceMotion,
+                        showsCycles: true,
                         canTapDay: { isHorizontalDrag != true && !isAnimatingCommit && Date.now >= suppressDayTapUntil },
                         onSelectDay: { selectedRoute = SelectedDayRoute(date: $0, startAdding: false) }
                     )
@@ -159,6 +161,7 @@ struct CalendarView: View {
                         monthEpoch: monthEpoch,
                         transitionDirection: transitionDirection,
                         reduceMotion: reduceMotion,
+                        showsCycles: true,
                         canTapDay: { isHorizontalDrag != true && !isAnimatingCommit && Date.now >= suppressDayTapUntil },
                         onSelectDay: { selectedRoute = SelectedDayRoute(date: $0, startAdding: false) }
                     )
@@ -172,6 +175,7 @@ struct CalendarView: View {
                         monthEpoch: monthEpoch,
                         transitionDirection: transitionDirection,
                         reduceMotion: reduceMotion,
+                        showsCycles: true,
                         canTapDay: { isHorizontalDrag != true && !isAnimatingCommit && Date.now >= suppressDayTapUntil },
                         onSelectDay: { selectedRoute = SelectedDayRoute(date: $0, startAdding: false) }
                     )
@@ -233,12 +237,27 @@ struct CalendarView: View {
                 )
             }
             .padding(.horizontal, 12)
-            .padding(.bottom, 24)
+            .padding(.bottom, 108)
+        }
+        .refreshable {
+            await model.refreshPairSyncFromUserPull()
         }
         .padding(.top, 62)
+        .tabBarScrollCollapse(isCollapsed: $isTabBarCollapsed)
         .buttonStyle(.plain)
         .onAppear { consumePendingRouteIfNeeded() }
         .onChange(of: pendingRoute) { _, _ in consumePendingRouteIfNeeded() }
+        .onChange(of: displayedMonth) { _, _ in
+            if isTabBarCollapsed {
+                if reduceMotion {
+                    isTabBarCollapsed = false
+                } else {
+                    withAnimation(.spring(response: 0.34, dampingFraction: 0.84)) {
+                        isTabBarCollapsed = false
+                    }
+                }
+            }
+        }
         .onDisappear { transitionTask?.cancel() }
         .fullScreenCover(item: $selectedRoute) { route in
             DayDetailSheet(
@@ -292,7 +311,7 @@ struct CalendarView: View {
 
         VStack(alignment: .leading, spacing: 10) {
             HStack {
-                Text("\(monthNumber)月の予定・旅行")
+                Text(OHText("\(monthNumber)月の予定・旅行", "\(monthNumber) 月的行程與旅行"))
                     .font(FoamFont.bold(16, relativeTo: .headline))
                     .foregroundStyle(FoamTheme.ink)
                 Spacer()
@@ -305,7 +324,7 @@ struct CalendarView: View {
                     HStack(spacing: 4) {
                         Image(systemName: "plus")
                             .font(.system(size: 11, weight: .bold))
-                        Text("予定を追加")
+                        Text(OHText("予定を追加", "新增行程"))
                             .font(FoamFont.bold(12, relativeTo: .caption))
                     }
                     .foregroundStyle(FoamTheme.ink)
@@ -333,10 +352,10 @@ struct CalendarView: View {
                             .frame(width: 34, height: 34)
                             .background(Color.white.opacity(0.84), in: Circle())
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("この月の予定・旅行はまだありません")
+                            Text(OHText("この月の予定・旅行はまだありません", "這個月還沒有行程或旅行"))
                                 .font(FoamFont.bold(13.5, relativeTo: .subheadline))
                                 .foregroundStyle(FoamTheme.ink)
-                            Text("旅行やおでかけを追加すると、写真が自動でアルバムにまとまります")
+                            Text(OHText("旅行やおでかけを追加すると、写真が自動でアルバムにまとまります", "新增旅行或出遊行程後，照片就會自動整理成相簿"))
                                 .font(FoamFont.regular(11.5, relativeTo: .caption))
                                 .foregroundStyle(FoamTheme.ink.opacity(0.64))
                                 .lineLimit(2)
@@ -371,7 +390,7 @@ struct CalendarView: View {
 
             if !futureUpcoming.isEmpty {
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("これからの予定")
+                    Text(OHText("これからの予定", "接下來的行程"))
                         .font(FoamFont.bold(14, relativeTo: .subheadline))
                         .foregroundStyle(FoamTheme.ink.opacity(0.72))
                         .padding(.top, 4)
@@ -392,12 +411,12 @@ struct CalendarView: View {
         let badgeText: String = switch status {
         case .upcoming:
             if let days = plan.daysUntilStart(asOfDayKey: todayKey) {
-                days <= 1 ? "明日" : "あと\(days)日"
+                days <= 1 ? OHText("明日", "明天") : OHText("あと\(days)日", "還有 \(days) 天")
             } else {
-                "予定"
+                OHText("予定", "行程")
             }
-        case .ongoing: "開催中"
-        case .past: mediaCount > 0 ? "写真 \(mediaCount)件" : "おもいで"
+        case .ongoing: OHText("開催中", "進行中")
+        case .past: mediaCount > 0 ? OHText("写真 \(mediaCount)件", "共 \(mediaCount) 項") : OHText("おもいで", "回憶")
         }
 
         Button {
@@ -431,7 +450,7 @@ struct CalendarView: View {
                             .foregroundStyle(FoamTheme.ink.opacity(0.68))
                         if !plan.checklist.isEmpty {
                             let done = plan.checklist.count { $0.isDone }
-                            Text("・チェック \(done)/\(plan.checklist.count)")
+                            Text(OHText("・チェック \(done)/\(plan.checklist.count)", " · 已勾選 \(done)/\(plan.checklist.count)"))
                                 .font(FoamFont.medium(11, relativeTo: .caption2))
                                 .foregroundStyle(FoamTheme.ink.opacity(0.55))
                         }
@@ -497,7 +516,7 @@ struct CalendarView: View {
             .overlay { FoamChevronIcon(direction: direction) }
         }
         .buttonStyle(CalendarBounceButtonStyle())
-        .accessibilityLabel(direction < 0 ? "前の月" : "次の月")
+        .accessibilityLabel(direction < 0 ? OHText("前の月", "上個月") : OHText("次の月", "下個月"))
     }
 
     private func commitMonthTransition(direction: Int, currentFirst: Date) {
@@ -558,14 +577,19 @@ struct CalendarView: View {
     }
 }
 
-private enum CalendarDayBubbleRender: Equatable {
+enum CalendarDayBubbleRender: Equatable {
     case none
     case standalone(diameter: CGFloat, intensity: BubbleIntensity)
     case runStart(span: Int, hasActiveSession: Bool)
     case runContinuation
 }
 
-private struct CalendarMonthPageView: View {
+enum CalendarBubblePopOrder {
+    case monthSweep
+    case chronological
+}
+
+struct CalendarMonthPageView: View {
     @Environment(AppModel.self) private var model
     let monthFirst: Date
     let gridWidth: CGFloat
@@ -573,6 +597,11 @@ private struct CalendarMonthPageView: View {
     let monthEpoch: Int
     let transitionDirection: Int
     let reduceMotion: Bool
+    var isInteractive: Bool = true
+    var animateWobble: Bool = true
+    var popPaceMultiplier: Double = 1.0
+    var popOrder: CalendarBubblePopOrder = .monthSweep
+    var showsCycles = false
     let canTapDay: () -> Bool
     let onSelectDay: (Date) -> Void
 
@@ -588,19 +617,69 @@ private struct CalendarMonthPageView: View {
         let summaries = model.daySummaries(forMonth: monthFirst)
         let monthPlans = model.planEvents(overlappingMonth: monthFirst)
         let colWidth = max(40, gridWidth / 7)
+        let foamHeaders = (0..<7).map { "foam-hdr-\($0)" }
+        let foamBlanks = (0..<leadingBlanks).map { "foam-blank-\($0)" }
+        let labelBlanks = (0..<leadingBlanks).map { "lbl-blank-\($0)" }
+        let weekdayPairs = Array(OHText("日月火水木金土", "日一二三四五六")).enumerated().map { (id: "lbl-wd-\($0.offset)", text: String($0.element)) }
+        let dayNumbers = Array(1...max(1, daysCount))
+        let chronologicalOrder: (indexByDay: [Int: Int], total: Int) = {
+            guard popOrder == .chronological else { return ([:], 0) }
+            var map: [Int: Int] = [:]
+            var nextIndex = 0
+            for day in dayNumbers {
+                let gridIndex = leadingBlanks + (day - 1)
+                let col = gridIndex % 7
+                let layout = bubbleLayout(
+                    for: day,
+                    col: col,
+                    leadingBlanks: leadingBlanks,
+                    daysCount: daysCount,
+                    summaries: summaries
+                )
+                switch layout.render {
+                case .standalone, .runStart:
+                    map[day] = nextIndex
+                    nextIndex += 1
+                case .none, .runContinuation:
+                    break
+                }
+            }
+            return (map, nextIndex)
+        }()
 
         ZStack(alignment: .top) {
+            // Layer 0 (bottom-most): Continuous cycle & PMS bands behind met-day bubbles
+            if showsCycles && (model.ownCycleForecast != nil || model.visiblePartnerCycleForecast != nil) {
+                LazyVGrid(columns: columns, spacing: 8) {
+                    ForEach(foamHeaders, id: \.self) { _ in Color.clear.frame(height: 20) }
+                    ForEach(foamBlanks, id: \.self) { _ in Color.clear.frame(height: 52) }
+                    ForEach(dayNumbers, id: \.self) { day in
+                        if let date = calendar.date(byAdding: .day, value: day - 1, to: monthFirst) {
+                            let col = (leadingBlanks + day - 1) % 7
+                            CycleCalendarMark(
+                                day: CalendarDateValue(date: date),
+                                dayNumber: day,
+                                col: col,
+                                daysCount: daysCount,
+                                colWidth: colWidth
+                            )
+                        }
+                    }
+                }
+                .allowsHitTesting(false)
+            }
+
             // Layer 1: Single shared-timer glossy soap-bubble layer for crisp met days & rounded overnight capsules
-            TimelineView(.animation(minimumInterval: 1.0 / 24.0, paused: reduceMotion || !bubblesRevealed || summaries.isEmpty)) { timeline in
+            TimelineView(.animation(minimumInterval: 1.0 / 24.0, paused: reduceMotion || !animateWobble || !bubblesRevealed || summaries.isEmpty)) { timeline in
                 let sharedPhase = reduceMotion ? 0 : timeline.date.timeIntervalSinceReferenceDate * 1.15
                 LazyVGrid(columns: columns, spacing: 8) {
-                    ForEach(0..<7, id: \.self) { _ in
+                    ForEach(foamHeaders, id: \.self) { _ in
                         Color.clear.frame(height: 20)
                     }
-                    ForEach(0..<leadingBlanks, id: \.self) { _ in
+                    ForEach(foamBlanks, id: \.self) { _ in
                         Color.clear.frame(height: 52)
                     }
-                    ForEach(1...max(1, daysCount), id: \.self) { day in
+                    ForEach(dayNumbers, id: \.self) { day in
                         let gridIndex = leadingBlanks + (day - 1)
                         let col = gridIndex % 7
                         let row = gridIndex / 7
@@ -628,8 +707,13 @@ private struct CalendarMonthPageView: View {
                             transitionDirection: transitionDirection,
                             isTogether: model.isTogetherNow,
                             sharedPhase: sharedPhase,
-                            reduceMotion: reduceMotion
+                            reduceMotion: reduceMotion,
+                            popPaceMultiplier: popPaceMultiplier,
+                            popOrder: popOrder,
+                            chronologicalIndex: chronologicalOrder.indexByDay[day],
+                            chronologicalTotal: chronologicalOrder.total
                         )
+                        .id("foam-day-\(year)-\(month)-\(monthEpoch)-\(day)")
                     }
                 }
             }
@@ -637,34 +721,44 @@ private struct CalendarMonthPageView: View {
 
             // Layer 2: Weekday headers, day numerals, badges, and tap buttons
             LazyVGrid(columns: columns, spacing: 8) {
-                ForEach(Array("日月火水木金土"), id: \.self) { weekday in
-                    Text(String(weekday))
+                ForEach(weekdayPairs, id: \.id) { item in
+                    Text(item.text)
                         .font(FoamFont.bold(13, relativeTo: .caption))
                         .foregroundStyle(FoamTheme.ink.opacity(0.75))
                         .frame(height: 20)
                 }
-                ForEach(0..<leadingBlanks, id: \.self) { _ in
+                ForEach(labelBlanks, id: \.self) { _ in
                     Color.clear.frame(height: 52)
                 }
-                ForEach(1...max(1, daysCount), id: \.self) { day in
+                ForEach(dayNumbers.map { (id: "lbl-day-\($0)", day: $0) }, id: \.id) { item in
+                    let day = item.day
                     if let date = calendar.date(byAdding: .day, value: day - 1, to: monthFirst) {
                         let dayKey = EncounterCalendarAggregator.dayKey(for: date)
                         let summary = summaries[dayKey]
                         let dayPlans = monthPlans.filter { $0.contains(dayKey: dayKey) }
                         let badges = calendarBadges(on: date)
+                        let cycleText = showsCycles ? model.cycleAccessibilityText(on: date) : nil
                         let details = [
                             summary.map { FoamTheme.duration($0.totalRecordedSeconds) },
-                            summary?.hasUnknownEnd == true ? "終了不明" : nil,
-                            summary?.memo
+                            summary?.hasUnknownEnd == true ? OHText("終了不明", "結束時間不明") : nil,
+                            summary?.memo,
+                            cycleText
                         ].compactMap { $0 }
-                        Button {
-                            guard canTapDay() else { return }
-                            onSelectDay(date)
-                        } label: {
-                            CalendarDayLabelCell(day: day, summary: summary, badges: badges, plans: dayPlans)
+                        if isInteractive {
+                            Button {
+                                guard canTapDay() else { return }
+                                onSelectDay(date)
+                            } label: {
+                                CalendarDayLabelCell(day: day, summary: summary, badges: badges, plans: dayPlans, hasCycleMark: cycleText != nil)
+                            }
+                            .accessibilityLabel(Text(date, format: .dateTime.month().day()))
+                            .accessibilityValue((details + dayPlans.map(\.title) + badges.map(\.title)).joined(separator: "、"))
+                        } else {
+                            CalendarDayLabelCell(day: day, summary: summary, badges: badges, plans: dayPlans, hasCycleMark: cycleText != nil)
+                                .accessibilityElement(children: .ignore)
+                                .accessibilityLabel(Text(date, format: .dateTime.month().day()))
+                                .accessibilityValue((details + dayPlans.map(\.title) + badges.map(\.title)).joined(separator: "、"))
                         }
-                        .accessibilityLabel(Text(date, format: .dateTime.month().day()))
-                        .accessibilityValue((details + dayPlans.map(\.title) + badges.map(\.title)).joined(separator: "、"))
                     }
                 }
             }
@@ -761,11 +855,20 @@ private struct CalendarDayFoamLayer: View {
     let isTogether: Bool
     let sharedPhase: Double
     let reduceMotion: Bool
+    var popPaceMultiplier: Double = 1.0
+    var popOrder: CalendarBubblePopOrder = .monthSweep
+    var chronologicalIndex: Int? = nil
+    var chronologicalTotal: Int = 0
 
     private var popDelay: Double {
+        if popOrder == .chronological {
+            let total = max(1, chronologicalTotal)
+            let step = min(0.18, max(0.085, 2.1 / Double(total)))
+            return Double(chronologicalIndex ?? 0) * step
+        }
         let sweepColumn = transitionDirection >= 0 ? (6 - col) : col
         let jitter = Double((day * 7 + month * 3) % 5) * 0.011
-        return Double(sweepColumn) * 0.025 + Double(row) * 0.014 + jitter
+        return (Double(sweepColumn) * 0.025 + Double(row) * 0.014 + jitter) * max(1.0, popPaceMultiplier)
     }
 
     var body: some View {
@@ -853,7 +956,10 @@ private struct CalendarDayFoamLayer: View {
         .animation(
             reduceMotion
                 ? nil
-                : .spring(response: 0.42, dampingFraction: 0.56).delay(bubblesRevealed ? popDelay : 0),
+                : .spring(
+                    response: popOrder == .chronological ? 0.48 : 0.42 * min(1.8, max(1.0, popPaceMultiplier)),
+                    dampingFraction: popOrder == .chronological ? 0.54 : 0.56
+                ).delay(bubblesRevealed ? popDelay : 0),
             value: bubblesRevealed
         )
         .id("foam-\(year)-\(month)-\(monthEpoch)-\(day)")
@@ -865,6 +971,7 @@ private struct CalendarDayLabelCell: View {
     let summary: DaySummary?
     let badges: [ResolvedSpecialDayBadge]
     let plans: [PairPlanEvent]
+    let hasCycleMark: Bool
 
     var body: some View {
         let hasRecord = (summary?.bubbleIntensity ?? .none) != .none
@@ -879,7 +986,7 @@ private struct CalendarDayLabelCell: View {
                 .foregroundStyle(
                     hasRecord
                         ? FoamTheme.ink
-                        : FoamTheme.ink.opacity(hasPlan ? 0.72 : 0.30)
+                        : FoamTheme.ink.opacity(hasPlan || hasCycleMark ? 0.78 : 0.30)
                 )
                 .lineLimit(1)
                 .minimumScaleFactor(0.75)

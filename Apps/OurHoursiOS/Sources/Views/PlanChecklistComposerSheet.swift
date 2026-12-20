@@ -77,11 +77,11 @@ struct PlanChecklistComposerSheet: View {
                     }
                 }
             }
-            .navigationTitle(planTitle.isEmpty ? "やりたいこと・持ち物" : planTitle)
+            .navigationTitle(planTitle.isEmpty ? OHText("やりたいこと・持ち物", "想做的事與攜帶物品") : planTitle)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("完了") {
+                    Button(OHText("完了", "完成")) {
                         dismiss()
                     }
                     .fontWeight(.bold)
@@ -104,17 +104,17 @@ struct PlanChecklistComposerSheet: View {
                 Image(systemName: kind.symbolName)
                     .font(.system(size: 13, weight: .bold))
                     .foregroundStyle(tint)
-                Text(kind == .todo ? "やりたいこと" : "持ち物リスト")
+                Text(kind == .todo ? OHText("やりたいこと", "想做的事") : OHText("持ち物リスト", "攜帶物品清單"))
                     .font(FoamFont.bold(14.5, relativeTo: .subheadline))
                     .foregroundStyle(FoamTheme.ink)
                 Spacer()
-                Text("\(items.count)件")
+                Text(OHText("\(items.count)件", "\(items.count) 項"))
                     .font(FoamFont.bold(11.5, relativeTo: .caption2))
                     .foregroundStyle(FoamTheme.ink.opacity(0.56))
             }
 
             if items.isEmpty {
-                Text(kind == .todo ? "まだやりたいことがありません" : "まだ持ち物がありません")
+                Text(kind == .todo ? OHText("まだやりたいことがありません", "還沒加入想做的事") : OHText("まだ持ち物がありません", "還沒加入要帶的物品"))
                     .font(FoamFont.regular(13, relativeTo: .caption))
                     .foregroundStyle(FoamTheme.ink.opacity(0.48))
                     .padding(.vertical, 4)
@@ -136,7 +136,7 @@ struct PlanChecklistComposerSheet: View {
                                         .strikethrough(item.isDone)
                                         .multilineTextAlignment(.leading)
                                     if sessionAddedIDs.contains(item.id) {
-                                        Text("追加")
+                                        Text(OHText("追加", "新增"))
                                             .font(.system(size: 9.5, weight: .heavy))
                                             .foregroundStyle(.white)
                                             .padding(.horizontal, 6)
@@ -160,7 +160,7 @@ struct PlanChecklistComposerSheet: View {
                                     .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
-                            .accessibilityLabel("削除")
+                            .accessibilityLabel(OHText("削除", "刪除"))
                         }
                         .id(item.id)
                     }
@@ -223,7 +223,7 @@ struct PlanChecklistComposerSheet: View {
             HStack(spacing: 8) {
                 PlanRapidEntryField(
                     text: $draftText,
-                    placeholder: selectedKind == .todo ? "やりたいことを入力…" : "持ち物を入力…",
+                    placeholder: selectedKind == .todo ? OHText("やりたいことを入力…", "輸入想做的事⋯") : OHText("持ち物を入力…", "輸入要帶的物品⋯"),
                     isEnabled: true,
                     autoFocusOnAppear: true,
                     focusRequest: focusRequest,
@@ -251,7 +251,7 @@ struct PlanChecklistComposerSheet: View {
                 }
                 .buttonStyle(.plain)
                 .disabled(!canAdd)
-                .accessibilityLabel("追加")
+                .accessibilityLabel(OHText("追加", "新增"))
             }
             .padding(.horizontal, 16)
         }

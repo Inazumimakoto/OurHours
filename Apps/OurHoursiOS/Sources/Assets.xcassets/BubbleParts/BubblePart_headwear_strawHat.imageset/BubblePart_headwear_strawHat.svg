@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="184.32" height="184.32" viewBox="0 0 184.32 184.32">
+  <defs>
+    <linearGradient id="stStraw" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFE9A8"/>
+      <stop offset="60%" stop-color="#F5CF76"/>
+      <stop offset="100%" stop-color="#DFAF4B"/>
+    </linearGradient>
+  </defs>
+  <g transform="translate(28.16, 28.16)">
+    <ellipse cx="64" cy="15" rx="43" ry="9.5" fill="url(#stStraw)" stroke="#9C7122" stroke-width="2.0"/>
+    <path d="M 30 16 Q 64 23 98 16" fill="none" stroke="#C79636" stroke-opacity="0.55" stroke-width="1.4" stroke-dasharray="3,3" stroke-linecap="round"/>
+    <path d="M 41 14 C 41 -1, 48 -7, 64 -7 C 80 -7, 87 -1, 87 14 Q 64 19 41 14 Z" fill="url(#stStraw)" stroke="#9C7122" stroke-width="2.0" stroke-linejoin="round"/>
+    <path d="M 42 8 Q 64 14 86 8 L 87 13 Q 64 19 41 13 Z" fill="#F25568" stroke="#A62436" stroke-width="1.5" stroke-linejoin="round"/>
+    <path d="M 79 11 C 84 6, 90 8, 88 13 C 85 15, 81 13, 79 11 Z" fill="#FF788A" stroke="#A62436" stroke-width="1.4" stroke-linejoin="round"/>
+    <path d="M 80 13 L 89 19 L 85 19 L 78 14 Z" fill="#F25568" stroke="#A62436" stroke-width="1.2" stroke-linejoin="round"/>
+  </g>
+</svg>

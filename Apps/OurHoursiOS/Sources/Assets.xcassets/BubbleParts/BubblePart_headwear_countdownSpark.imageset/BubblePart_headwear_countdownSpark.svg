@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="184.32" height="184.32" viewBox="0 0 184.32 184.32">
+  <defs>
+    <linearGradient id="cdGold" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFF299"/>
+      <stop offset="100%" stop-color="#F2B224"/>
+    </linearGradient>
+  </defs>
+  <g transform="translate(28.16, 28.16)">
+    <path d="M 35 20 Q 64 5 93 20" fill="none" stroke="#A66B10" stroke-width="4.2" stroke-linecap="round"/>
+    <path d="M 35 20 Q 64 5 93 20" fill="none" stroke="url(#cdGold)" stroke-width="2.4" stroke-linecap="round"/>
+    <path d="M 55 10 Q 48 -4 41 -12" fill="none" stroke="#FF6E9A" stroke-width="2.2" stroke-linecap="round"/>
+    <path d="M 64 8 Q 64 -7 64 -16" fill="none" stroke="#4DC4FF" stroke-width="2.2" stroke-linecap="round"/>
+    <path d="M 73 10 Q 80 -4 87 -12" fill="none" stroke="#7AE072" stroke-width="2.2" stroke-linecap="round"/>
+    <polygon points="41.00,-18.20 42.76,-14.43 46.90,-13.92 43.85,-11.07 44.64,-6.98 41.00,-9.00 37.36,-6.98 38.15,-11.07 35.10,-13.92 39.24,-14.43" fill="#FF7EA6" stroke="#B02956" stroke-width="1.3" stroke-linejoin="round"/>
+    <polygon points="64.00,-24.20 66.00,-19.75 70.85,-19.22 67.23,-15.95 68.23,-11.18 64.00,-13.60 59.77,-11.18 60.77,-15.95 57.15,-19.22 62.00,-19.75" fill="#63D0FF" stroke="#246AA6" stroke-width="1.3" stroke-linejoin="round"/>
+    <polygon points="87.00,-18.20 88.76,-14.43 92.90,-13.92 89.85,-11.07 90.64,-6.98 87.00,-9.00 83.36,-6.98 84.15,-11.07 81.10,-13.92 85.24,-14.43" fill="#88E87E" stroke="#2E7D28" stroke-width="1.3" stroke-linejoin="round"/>
+    <circle cx="52" cy="-5" r="2.2" fill="#FFE666"/>
+    <circle cx="76" cy="-5" r="2.2" fill="#FFA6D4"/>
+  </g>
+</svg>

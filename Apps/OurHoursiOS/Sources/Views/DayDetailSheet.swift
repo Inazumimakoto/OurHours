@@ -183,6 +183,9 @@ struct DayDetailSheet: View {
     @State private var selectedPlanRoute: PlanDetailRoute?
     @State private var pendingMapCoordinateAfterPlan: GeoCoordinate?
     @State private var pendingDayDateAfterPlan: Date?
+    @State private var selectedWishRoute: WishDetailRoute?
+    @State private var pendingMapCoordinateAfterWish: GeoCoordinate?
+    @State private var pendingDayDateAfterWish: Date?
 
     private let timelinePadTop: CGFloat = 22
     private let timelinePadBottom: CGFloat = 26
@@ -193,7 +196,7 @@ struct DayDetailSheet: View {
         date: Date,
         startAdding: Bool = false,
         focusEncounterID: UUID? = nil,
-        backAccessibilityLabel: String = "カレンダーに戻る",
+        backAccessibilityLabel: String = OHText("カレンダーに戻る", "回到行事曆"),
         onFocusMapCoordinate: ((GeoCoordinate) -> Void)? = nil
     ) {
         self.date = date
@@ -254,6 +257,8 @@ struct DayDetailSheet: View {
 
                                 dayPlansSection(dayKey: day.dayKey)
 
+                                dayCompletedWishesSection(dayKey: day.dayKey)
+
                                 memoCloudCard(dayKey: day.dayKey)
 
                                 DayPhotosSection(dayKey: day.dayKey) { coord in
@@ -297,6 +302,9 @@ struct DayDetailSheet: View {
                                 )
                                 .id("dayTimelineSection")
 
+                                CycleDayCard(day: CalendarDateValue(date: currentDate))
+                                    .padding(.top, 4)
+
                                 if let error = model.journalError {
                                     Text(error)
                                         .font(FoamFont.medium(13))
@@ -306,6 +314,9 @@ struct DayDetailSheet: View {
                             }
                             .padding(.horizontal, 18)
                             .padding(.bottom, 54)
+                        }
+                        .refreshable {
+                            await model.refreshPairSyncFromUserPull()
                         }
                         .scrollDisabled(activeDrag != nil)
                         .scrollDismissesKeyboard(.interactively)
@@ -344,7 +355,7 @@ struct DayDetailSheet: View {
         .foregroundStyle(FoamTheme.ink)
         .preferredColorScheme(.light)
         .confirmationDialog(
-            "この記録を削除しますか？",
+            OHText("この記録を削除しますか？", "要刪除這筆紀錄嗎？"),
             isPresented: Binding(
                 get: { confirmDeleteTarget != nil },
                 set: { if !$0 { confirmDeleteTarget = nil } }
@@ -352,7 +363,7 @@ struct DayDetailSheet: View {
             titleVisibility: .visible
         ) {
             if let victim = confirmDeleteTarget {
-                Button("削除する", role: .destructive) {
+                Button(OHText("削除する", "刪除"), role: .destructive) {
                     model.deleteResolvedEncounter(victim)
                     inlineEditor = nil
                     pendingDragAdjustment = nil
@@ -406,6 +417,70 @@ struct DayDetailSheet: View {
                     pendingDayDateAfterPlan = targetDate
                 }
             )
+        }
+        .fullScreenCover(item: $selectedWishRoute, onDismiss: {
+            if let coord = pendingMapCoordinateAfterWish {
+                pendingMapCoordinateAfterWish = nil
+                commitMemoIfNeeded(dayKey: EncounterCalendarAggregator.dayKey(for: currentDate))
+                dismiss()
+                onFocusMapCoordinate?(coord)
+            } else if let targetDate = pendingDayDateAfterWish {
+                pendingDayDateAfterWish = nil
+                jumpToDate(targetDate, from: EncounterCalendarAggregator.dayKey(for: currentDate))
+            }
+        }) { route in
+            WishItemDetailSheet(
+                wishID: route.id,
+                onOpenDayDate: { targetDate in
+                    pendingDayDateAfterWish = targetDate
+                },
+                onFocusMapCoordinate: { coord in
+                    pendingMapCoordinateAfterWish = coord
+                }
+            )
+        }
+    }
+
+    @ViewBuilder
+    private func dayCompletedWishesSection(dayKey: String) -> some View {
+        let wishes = model.completedWishItems(forDayKey: dayKey)
+        if !wishes.isEmpty {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    ForEach(wishes) { wish in
+                        Button {
+                            isMemoFocused = false
+                            selectedWishRoute = WishDetailRoute(id: wish.id)
+                        } label: {
+                            HStack(spacing: 5) {
+                                Image(systemName: "star.fill")
+                                    .font(.system(size: 11, weight: .bold))
+                                    .foregroundStyle(Color(red: 0.90, green: 0.62, blue: 0.14))
+                                Text(OHText("「\(wish.title)」を達成", "完成了「\(wish.title)」"))
+                                    .font(FoamFont.bold(12, relativeTo: .caption))
+                                    .foregroundStyle(FoamTheme.ink)
+                                    .lineLimit(1)
+                                if !wish.linkedPhotoIDs.isEmpty {
+                                    Text("\(wish.linkedPhotoIDs.count)")
+                                        .font(FoamFont.bold(10.5, relativeTo: .caption2))
+                                        .foregroundStyle(.white)
+                                        .padding(.horizontal, 6)
+                                        .padding(.vertical, 2)
+                                        .background(Color(red: 0.90, green: 0.62, blue: 0.14), in: Capsule())
+                                }
+                            }
+                            .padding(.horizontal, 11)
+                            .padding(.vertical, 6)
+                            .background(Color(red: 1.0, green: 0.97, blue: 0.86), in: Capsule())
+                            .overlay {
+                                Capsule().strokeBorder(Color(red: 0.96, green: 0.84, blue: 0.56), lineWidth: 1)
+                            }
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                .padding(.horizontal, 2)
+            }
         }
     }
 
@@ -485,7 +560,7 @@ struct DayDetailSheet: View {
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("前の日")
+                .accessibilityLabel(OHText("前の日", "前一天"))
 
                 Text(formattedDayTitle(currentDate))
                     .font(FoamFont.bold(16, relativeTo: .headline))
@@ -501,12 +576,12 @@ struct DayDetailSheet: View {
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("次の日")
+                .accessibilityLabel(OHText("次の日", "下一天"))
             }
 
             Spacer()
 
-            FoamRoundIconButton(accessibilityLabel: "時間を追加") {
+            FoamRoundIconButton(accessibilityLabel: OHText("時間を追加", "新增時段")) {
                 isMemoFocused = false
                 commitMemoIfNeeded(dayKey: currentDayKey)
                 openDraftEditor(day: day, dayStart: dayStart)
@@ -529,7 +604,7 @@ struct DayDetailSheet: View {
                     if parts.hours > 0 {
                         Text("\(parts.hours)")
                             .font(FoamFont.bold(40, relativeTo: .largeTitle))
-                        Text("時間")
+                        Text(OHText("時間", "小時"))
                             .font(FoamFont.bold(19, relativeTo: .title3))
                         if parts.minutes > 0 {
                             Text("\(parts.minutes)")
@@ -562,26 +637,26 @@ struct DayDetailSheet: View {
                     Text("?")
                         .font(FoamFont.bold(38, relativeTo: .largeTitle))
                         .foregroundStyle(unknownColor)
-                    Text("時間")
+                    Text(OHText("時間", "小時"))
                         .font(FoamFont.bold(19, relativeTo: .title3))
                         .foregroundStyle(FoamTheme.ink)
                 }
             } else if day.hasActiveSession {
-                Text("いま一緒")
+                Text(OHText("いま一緒", "現在在一起"))
                     .font(FoamFont.bold(28, relativeTo: .title))
                     .foregroundStyle(FoamTheme.ink)
             } else {
                 HStack(alignment: .firstTextBaseline, spacing: 3) {
                     Text("0")
                         .font(FoamFont.bold(38, relativeTo: .largeTitle))
-                    Text("時間")
+                    Text(OHText("時間", "小時"))
                         .font(FoamFont.bold(19, relativeTo: .title3))
                 }
                 .foregroundStyle(FoamTheme.ink.opacity(0.42))
             }
 
             if day.hasActiveSession && (day.totalRecordedSeconds > 0 || day.hasUnknownEnd) {
-                Text("いま一緒")
+                Text(OHText("いま一緒", "現在在一起"))
                     .font(FoamFont.bold(11.5, relativeTo: .caption))
                     .foregroundStyle(FoamTheme.warmAccent)
             }
@@ -605,7 +680,7 @@ struct DayDetailSheet: View {
                 TextField(
                     "",
                     text: $memo,
-                    prompt: Text("ひとこと…")
+                    prompt: Text(OHText("ひとこと…", "寫幾句話⋯"))
                         .foregroundStyle(FoamTheme.ink.opacity(0.46)),
                     axis: .vertical
                 )
@@ -622,7 +697,7 @@ struct DayDetailSheet: View {
                         isMemoFocused = false
                         UIImpactFeedbackGenerator(style: .light).impactOccurred()
                     } label: {
-                        Text("保存")
+                        Text(OHText("保存", "儲存"))
                             .font(FoamFont.bold(12, relativeTo: .caption))
                             .foregroundStyle(.white)
                             .padding(.horizontal, 12)
@@ -654,7 +729,7 @@ struct DayDetailSheet: View {
                             .multilineTextAlignment(.leading)
                             .frame(maxWidth: .infinity, minHeight: 30, alignment: .leading)
                     } else {
-                        Text("まだメモがないよ")
+                        Text(OHText("まだメモがないよ", "還沒有筆記喔"))
                             .font(FoamFont.medium(14, relativeTo: .subheadline))
                             .foregroundStyle(FoamTheme.ink.opacity(0.36))
                             .frame(maxWidth: .infinity, minHeight: 30, alignment: .leading)
@@ -732,8 +807,8 @@ struct DayDetailSheet: View {
 
                 if items.isEmpty {
                     VStack(spacing: 6) {
-                        Text("右上の ＋ から")
-                        Text("時間を追加できます")
+                        Text(OHText("右上の ＋ から", "點一下右上角的 ＋"))
+                        Text(OHText("時間を追加できます", "就能新增時段"))
                     }
                     .font(FoamFont.medium(13.5, relativeTo: .subheadline))
                     .foregroundStyle(FoamTheme.ink.opacity(0.42))
@@ -979,7 +1054,7 @@ struct DayDetailSheet: View {
                         .font(FoamFont.bold(15.5, relativeTo: .headline))
                         .foregroundStyle(FoamTheme.ink)
                     if item.continuesFromPreviousDay {
-                        Text("前日〜")
+                        Text(OHText("前日〜", "前一天起"))
                             .font(FoamFont.bold(9.5, relativeTo: .caption2))
                             .foregroundStyle(FoamTheme.ink.opacity(0.60))
                     }
@@ -1028,7 +1103,7 @@ struct DayDetailSheet: View {
                             .font(FoamFont.bold(15.5, relativeTo: .headline))
                             .foregroundStyle(Color(red: 0.78, green: 0.42, blue: 0.06))
                     } else if item.status == .active && !item.continuesToNextDay {
-                        Text("記録中")
+                        Text(OHText("記録中", "記錄中"))
                             .font(FoamFont.bold(13.5, relativeTo: .subheadline))
                             .foregroundStyle(FoamTheme.warmAccent)
                     } else {
@@ -1036,7 +1111,7 @@ struct DayDetailSheet: View {
                             .font(FoamFont.bold(15.5, relativeTo: .headline))
                             .foregroundStyle(FoamTheme.ink)
                         if item.continuesToNextDay {
-                            Text("〜翌日")
+                            Text(OHText("〜翌日", "至隔天"))
                                 .font(FoamFont.bold(9.5, relativeTo: .caption2))
                                 .foregroundStyle(FoamTheme.ink.opacity(0.60))
                         }
@@ -1072,7 +1147,7 @@ struct DayDetailSheet: View {
                         .font(FoamFont.bold(15, relativeTo: .headline))
                         .foregroundStyle(FoamTheme.ink.opacity(0.88))
                     if item.continuesFromPreviousDay {
-                        Text("前日〜")
+                        Text(OHText("前日〜", "前一天起"))
                             .font(FoamFont.bold(9.5, relativeTo: .caption2))
                             .foregroundStyle(FoamTheme.ink.opacity(0.58))
                     }
@@ -1099,7 +1174,7 @@ struct DayDetailSheet: View {
                             .font(FoamFont.bold(12.5, relativeTo: .caption))
                             .foregroundStyle(Color(red: 0.78, green: 0.42, blue: 0.06))
                     } else if item.status == .active {
-                        Text("いま一緒")
+                        Text(OHText("いま一緒", "現在在一起"))
                             .font(FoamFont.bold(12.5, relativeTo: .caption))
                             .foregroundStyle(FoamTheme.warmAccent)
                     } else {
@@ -1129,7 +1204,7 @@ struct DayDetailSheet: View {
                             .font(FoamFont.bold(15, relativeTo: .headline))
                             .foregroundStyle(Color(red: 0.78, green: 0.42, blue: 0.06))
                     } else if item.status == .active && !item.continuesToNextDay {
-                        Text("記録中")
+                        Text(OHText("記録中", "記錄中"))
                             .font(FoamFont.bold(13.5, relativeTo: .subheadline))
                             .foregroundStyle(FoamTheme.warmAccent)
                     } else {
@@ -1137,7 +1212,7 @@ struct DayDetailSheet: View {
                             .font(FoamFont.bold(15, relativeTo: .headline))
                             .foregroundStyle(FoamTheme.ink.opacity(0.88))
                         if item.continuesToNextDay {
-                            Text("〜翌日")
+                            Text(OHText("〜翌日", "至隔天"))
                                 .font(FoamFont.bold(9.5, relativeTo: .caption2))
                                 .foregroundStyle(FoamTheme.ink.opacity(0.58))
                         }
@@ -1198,7 +1273,7 @@ struct DayDetailSheet: View {
                     .padding(.vertical, 3)
                     .background(Color.orange.opacity(0.14), in: Capsule())
             } else if item.status == .active {
-                Text("いま一緒")
+                Text(OHText("いま一緒", "現在在一起"))
                     .font(FoamFont.bold(13, relativeTo: .caption))
                     .foregroundStyle(FoamTheme.warmAccent)
                     .padding(.horizontal, 9)
@@ -1376,24 +1451,24 @@ struct DayDetailSheet: View {
         let (isValid, invalidMessage): (Bool, String) = {
             if editor.isActiveTarget {
                 if currentLive == nil {
-                    return (false, "この記録は削除されました")
+                    return (false, OHText("この記録は削除されました", "這筆紀錄已刪除"))
                 } else if !editor.hasPendingMutation || mergePlan != nil {
                     return (true, "")
                 } else {
                     return (false, currentLive?.status == .completed
-                        ? "終了は開始より後にしてね"
-                        : "開始は現在時刻より前にしてね")
+                        ? OHText("終了は開始より後にしてね", "結束時間要晚於開始時間喔")
+                        : OHText("開始は現在時刻より前にしてね", "開始時間要早於現在喔"))
                 }
             } else if editor.target != .draft && currentLive == nil {
-                return (false, "この記録は削除されました")
+                return (false, OHText("この記録は削除されました", "這筆紀錄已刪除"))
             } else {
-                return (editor.effectiveEnd > editor.effectiveStart, "終了は開始より後にしてね")
+                return (editor.effectiveEnd > editor.effectiveStart, OHText("終了は開始より後にしてね", "結束時間要晚於開始時間喔"))
             }
         }()
 
         VStack(spacing: 7) {
             if editor.isActiveTarget {
-                Text("開始時刻（記録中）")
+                Text(OHText("開始時刻（記録中）", "開始時間（記錄中）"))
                     .font(FoamFont.bold(11, relativeTo: .caption2))
                     .foregroundStyle(FoamTheme.warmAccent)
                     .padding(.horizontal, 8)
@@ -1408,7 +1483,7 @@ struct DayDetailSheet: View {
                         inlineEditor?.setFocus(.start)
                     }
                     focusToggleChip(
-                        label: "終了 \(editor.endHour == 24 ? "24:00" : formatMinute(editor.endHour * 60 + editor.endMinute))",
+                        label: OHText("終了 \(editor.endHour == 24 ? "24:00" : formatMinute(editor.endHour * 60 + editor.endMinute))", "結束 \(editor.endHour == 24 ? "24:00" : formatMinute(editor.endHour * 60 + editor.endMinute))"),
                         active: editor.focus == .end
                     ) {
                         inlineEditor?.setFocus(.end)
@@ -1521,8 +1596,8 @@ struct DayDetailSheet: View {
                     .foregroundStyle(.red)
             } else if mergePlan?.didMerge == true {
                 Text(mergePlan?.keepsActiveSession == true && currentLive?.status != .active
-                    ? "記録中の時間とくっつきます"
-                    : "隣の記録とくっつきます")
+                    ? OHText("記録中の時間とくっつきます", "會與正在記錄的時段合併")
+                    : OHText("隣の記録とくっつきます", "會與相鄰的紀錄合併"))
                     .font(FoamFont.bold(10.5, relativeTo: .caption2))
                     .foregroundStyle(FoamTheme.warmAccent)
                     .padding(.horizontal, 8)
@@ -1532,7 +1607,7 @@ struct DayDetailSheet: View {
 
             HStack {
                 if editor.target == .draft || editor.isActiveTarget {
-                    Button("キャンセル") {
+                    Button(OHText("キャンセル", "取消")) {
                         inlineEditor = nil
                         if editor.target == .draft {
                             selectedItemID = nil
@@ -1552,7 +1627,7 @@ struct DayDetailSheet: View {
                             .background(Color.red.opacity(0.08), in: Circle())
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel("削除")
+                    .accessibilityLabel(OHText("削除", "刪除"))
                 }
 
                 Spacer()
@@ -1560,7 +1635,7 @@ struct DayDetailSheet: View {
                 Button {
                     commitInlineEditor()
                 } label: {
-                    Text(mergePlan?.didMerge == true ? "くっつける" : "決定")
+                    Text(mergePlan?.didMerge == true ? OHText("くっつける", "合併") : OHText("決定", "確定"))
                         .font(FoamFont.bold(12.5, relativeTo: .caption))
                         .foregroundStyle(.white)
                         .padding(.horizontal, 14)
@@ -1611,8 +1686,17 @@ struct DayDetailSheet: View {
 
     // MARK: - Timeline Data, Layout & Anti-Collision Helpers
 
+    private static func isUneditedAutomaticOrLocationSource(_ source: EncounterSource) -> Bool {
+        switch source {
+        case .auto, .peerAuto, .peerCompleted, .locationMatched:
+            return true
+        case .autoEdited, .manual:
+            return false
+        }
+    }
+
     private func buildRenderItems(day: DaySummary, dayStart: Date) -> [TimelineRenderItem] {
-        var items: [TimelineRenderItem] = []
+        var built: [(slice: DayEncounterSlice, item: TimelineRenderItem, untouched: Bool)] = []
         let liveEndMinute = DayTimelineScale.displayMinute(for: Date.now, dayStart: dayStart)
 
         for slice in day.slices {
@@ -1629,7 +1713,10 @@ struct DayDetailSheet: View {
                 eMin = liveEndMinute
             }
 
+            let isDraggingTarget = activeDrag?.target == target
+            let isInlineEditingTarget = inlineEditor?.target == target
             let isPendingTarget = (activeDrag == nil && inlineEditor == nil && pendingDragAdjustment?.target == target)
+            let isUntouched = !isDraggingTarget && !isInlineEditingTarget && !isPendingTarget
 
             if let drag = activeDrag, drag.target == target {
                 if drag.edge == .start {
@@ -1649,6 +1736,29 @@ struct DayDetailSheet: View {
                 }
             }
 
+            var continuesFromPreviousDay = slice.continuesFromPreviousDay
+            var earliestCoalescedSliceStart = slice.sliceStart
+            var didCoalesceWithPreceding = false
+
+            if slice.status == .active,
+               encounter != nil,
+               isUntouched,
+               Self.isUneditedAutomaticOrLocationSource(slice.source) {
+                while let prev = built.last,
+                      prev.untouched,
+                      prev.item.status == .completed,
+                      prev.slice.status == .completed,
+                      let prevEnd = prev.slice.sliceEnd,
+                      Self.isUneditedAutomaticOrLocationSource(prev.slice.source),
+                      earliestCoalescedSliceStart.timeIntervalSince(prevEnd) <= EncounterCalendarAggregator.bleShortGapMergeSeconds {
+                    let removed = built.removeLast()
+                    sMin = min(sMin, removed.item.sliceStartMinute)
+                    earliestCoalescedSliceStart = min(earliestCoalescedSliceStart, removed.slice.sliceStart)
+                    continuesFromPreviousDay = continuesFromPreviousDay || removed.item.continuesFromPreviousDay
+                    didCoalesceWithPreceding = true
+                }
+            }
+
             if slice.status == .active {
                 if let end = slice.sliceEnd {
                     eMin = max(sMin, DayTimelineScale.displayMinute(for: end, dayStart: dayStart))
@@ -1662,28 +1772,34 @@ struct DayDetailSheet: View {
                 ? .completed
                 : slice.status
 
-            let itemDuration: TimeInterval? = isPendingTarget
-                ? pendingDragAdjustment.flatMap { pending in
+            let itemDuration: TimeInterval?
+            if didCoalesceWithPreceding {
+                itemDuration = nil
+            } else if isPendingTarget {
+                itemDuration = pendingDragAdjustment.flatMap { pending in
                     pending.proposedEnd.map { max(0, $0.timeIntervalSince(pending.proposedStart)) }
                 }
-                : slice.durationSeconds
+            } else {
+                itemDuration = slice.durationSeconds
+            }
 
-            items.append(
-                TimelineRenderItem(
-                    id: slice.id,
-                    target: target,
-                    sliceStartMinute: sMin,
-                    sliceEndMinute: max(sMin, eMin),
-                    status: status,
-                    continuesFromPreviousDay: slice.continuesFromPreviousDay,
-                    continuesToNextDay: slice.continuesToNextDay,
-                    durationSeconds: itemDuration,
-                    canEditStart: encounter != nil,
-                    canEditEnd: slice.status != .active && encounter != nil,
-                    dayKey: slice.dayKey
-                )
+            let item = TimelineRenderItem(
+                id: slice.id,
+                target: target,
+                sliceStartMinute: sMin,
+                sliceEndMinute: max(sMin, eMin),
+                status: status,
+                continuesFromPreviousDay: continuesFromPreviousDay,
+                continuesToNextDay: slice.continuesToNextDay,
+                durationSeconds: itemDuration,
+                canEditStart: encounter != nil,
+                canEditEnd: slice.status != .active && encounter != nil,
+                dayKey: slice.dayKey
             )
+            built.append((slice: slice, item: item, untouched: isUntouched))
         }
+
+        var items = built.map(\.item)
 
         if let editor = inlineEditor, editor.target == .draft {
             let sMin = editor.startHour * 60 + editor.startMinute
@@ -2027,11 +2143,11 @@ struct DayDetailSheet: View {
         guard let drag else { return nil }
         if let plan = mergePlan(for: drag), plan.didMerge {
             if plan.keepsActiveSession && plan.target?.status != .active {
-                return ("記録中の時間と重なっています（\(formatMinute(drag.currentMinute))）", true)
+                return (OHText("記録中の時間と重なっています（\(formatMinute(drag.currentMinute))）", "和正在記錄的時段重疊（\(formatMinute(drag.currentMinute))）"), true)
             }
-            return ("隣の記録と重なっています（\(formatMinute(drag.currentMinute))）", true)
+            return (OHText("隣の記録と重なっています（\(formatMinute(drag.currentMinute))）", "和相鄰的紀錄重疊（\(formatMinute(drag.currentMinute))）"), true)
         }
-        return ("\(formatMinute(drag.currentMinute))（1分単位で拡大調整中）", false)
+        return (OHText("\(formatMinute(drag.currentMinute))（1分単位で拡大調整中）", "\(formatMinute(drag.currentMinute))（已放大，可逐分鐘微調）"), false)
     }
 
     @ViewBuilder
@@ -2044,7 +2160,7 @@ struct DayDetailSheet: View {
         let current = pending.target.encounter.flatMap { model.currentResolvedEncounter(for: $0) }
         let mergePlan = self.mergePlan(for: pending, now: now)
         let staysActive = (current?.status == .active) || (mergePlan?.keepsActiveSession == true)
-        let endLabel = staysActive ? "記録中" : formatMinute(endMin ?? startMin)
+        let endLabel = staysActive ? OHText("記録中", "記錄中") : formatMinute(endMin ?? startMin)
         let canCommit = mergePlan != nil
 
         HStack(spacing: 10) {
@@ -2053,13 +2169,13 @@ struct DayDetailSheet: View {
                     .font(FoamFont.bold(13.5, relativeTo: .subheadline))
                     .foregroundStyle(FoamTheme.ink)
                 if !canCommit {
-                    Text(current == nil ? "この記録は削除されました" : "終了時刻より前に調整してください")
+                    Text(current == nil ? OHText("この記録は削除されました", "這筆紀錄已刪除") : OHText("終了時刻より前に調整してください", "請調整到結束時間之前"))
                         .font(FoamFont.bold(10.5, relativeTo: .caption2))
                         .foregroundStyle(.red)
                 } else if mergePlan?.didMerge == true {
                     Text(mergePlan?.keepsActiveSession == true && current?.status != .active
-                        ? "記録中の時間とくっつきます"
-                        : "隣の記録とくっつきます")
+                        ? OHText("記録中の時間とくっつきます", "會與正在記錄的時段合併")
+                        : OHText("隣の記録とくっつきます", "會與相鄰的紀錄合併"))
                         .font(FoamFont.bold(10.5, relativeTo: .caption2))
                         .foregroundStyle(FoamTheme.warmAccent)
                 }
@@ -2070,7 +2186,7 @@ struct DayDetailSheet: View {
             Button {
                 cancelPendingDragAdjustment()
             } label: {
-                Text("取り消し")
+                Text(OHText("取り消し", "取消"))
                     .font(FoamFont.bold(12, relativeTo: .caption))
                     .foregroundStyle(FoamTheme.ink.opacity(0.76))
                     .padding(.horizontal, 12)
@@ -2082,7 +2198,7 @@ struct DayDetailSheet: View {
             Button {
                 commitPendingDragAdjustment()
             } label: {
-                Text(mergePlan?.didMerge == true ? "くっつける" : "決定")
+                Text(mergePlan?.didMerge == true ? OHText("くっつける", "合併") : OHText("決定", "確定"))
                     .font(FoamFont.bold(12, relativeTo: .caption))
                     .foregroundStyle(.white)
                     .padding(.horizontal, 14)
@@ -2495,8 +2611,8 @@ struct DayDetailSheet: View {
     }
 
     private func formattedDayTitle(_ date: Date) -> String {
-        let md = date.formatted(.dateTime.month().day().locale(Locale(identifier: "ja_JP")))
-        let wd = date.formatted(.dateTime.weekday(.abbreviated).locale(Locale(identifier: "ja_JP")))
+        let md = date.formatted(.dateTime.month().day().locale(Locale(identifier: OHText("ja_JP", "zh_Hant_TW"))))
+        let wd = date.formatted(.dateTime.weekday(.abbreviated).locale(Locale(identifier: OHText("ja_JP", "zh_Hant_TW"))))
         return "\(md) (\(wd))"
     }
 

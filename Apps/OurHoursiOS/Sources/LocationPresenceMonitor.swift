@@ -4,28 +4,31 @@ import Observation
 import OurHoursCore
 import UIKit
 
-/// Background + foreground precise location collector with visits, SLC, and dynamic 100m exit geofencing.
+/// Collects passive visits and significant changes, with explicit fixes in the foreground.
 @MainActor
 @Observable
 final class LocationPresenceMonitor: NSObject, CLLocationManagerDelegate {
     private static let enabledKey = "ourhours.locationPresenceEnabled"
     private static let legacyWakeKey = "ourhours.locationWakeEnabled"
-    private static let anchorRegionID = "ourhours.anchor"
-    private static let anchorRadiusMeters: CLLocationDistance = 100
+    private static let legacyAnchorRegionID = "ourhours.anchor"
+    private static let minimumCrossSourceWakeIntervalSeconds: TimeInterval = 15 * 60
 
     private let manager: CLLocationManager
+    @ObservationIgnored private lazy var fixManager: CLLocationManager = {
+        let manager = CLLocationManager()
+        manager.delegate = self
+        return manager
+    }()
     private let defaults: UserDefaults
     private let onVisit: @MainActor (LocationVisitRecord, Bool) -> Void
     private let onPoint: @MainActor (LocationPointSample) -> Void
     private let onWake: @MainActor (String) -> Void
+    private let shouldSkipBackgroundWake: @MainActor () -> Bool
 
     private var pendingAlwaysUpgrade = false
-    private var pendingFixSource: LocationSampleSource = .foregroundFix
-    private var lastAnchorCoordinate: CLLocationCoordinate2D?
-    private var fixBackgroundTaskID = UIBackgroundTaskIdentifier.invalid
+    private var pendingFixSource: LocationSampleSource?
     private var pendingFixContinuations: [(id: UUID, continuation: CheckedContinuation<Void, Never>)] = []
-    private var lastCoarseRetryAt = Date.distantPast
-    private var lastWakeAtBySource: [String: Date] = [:]
+    private var lastWakeAt = Date.distantPast
 
     private(set) var isEnabled: Bool
     private(set) var authorizationStatus: CLAuthorizationStatus
@@ -37,12 +40,14 @@ final class LocationPresenceMonitor: NSObject, CLLocationManagerDelegate {
         defaults: UserDefaults = .standard,
         onVisit: @escaping @MainActor (LocationVisitRecord, Bool) -> Void,
         onPoint: @escaping @MainActor (LocationPointSample) -> Void,
-        onWake: @escaping @MainActor (String) -> Void
+        onWake: @escaping @MainActor (String) -> Void,
+        shouldSkipBackgroundWake: @escaping @MainActor () -> Bool = { false }
     ) {
         self.defaults = defaults
         self.onVisit = onVisit
         self.onPoint = onPoint
         self.onWake = onWake
+        self.shouldSkipBackgroundWake = shouldSkipBackgroundWake
         self.manager = CLLocationManager()
 
         if defaults.object(forKey: Self.enabledKey) != nil {
@@ -57,9 +62,10 @@ final class LocationPresenceMonitor: NSObject, CLLocationManagerDelegate {
         self.accuracyAuthorization = manager.accuracyAuthorization
         super.init()
 
-        manager.desiredAccuracy = kCLLocationAccuracyNearestTenMeters
-        manager.pausesLocationUpdatesAutomatically = true
         manager.delegate = self
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(didEnterBackground(_:)), name: UIApplication.didEnterBackgroundNotification, object: nil
+        )
     }
 
     var isReducedAccuracyWarning: Bool {
@@ -78,19 +84,19 @@ final class LocationPresenceMonitor: NSObject, CLLocationManagerDelegate {
     }
 
     var statusDescription: String {
-        guard isEnabled else { return "オフ" }
+        guard isEnabled else { return OHText("オフ", "關閉") }
         switch authorizationStatus {
         case .authorizedAlways:
             if accuracyAuthorization == .reducedAccuracy {
-                return "稼働中（「正確な位置情報」オフのため精度不足）"
+                return OHText("稼働中（「正確な位置情報」オフのため精度不足）", "運作中（未開啟「準確位置」，精確度較低）")
             }
-            return isMonitoring ? "稼働中（正確な位置・常に許可）" : "許可済み（開始待機中）"
+            return isMonitoring ? OHText("稼働中（正確な位置・常に許可）", "運作中（已開啟準確位置，一律允許）") : OHText("許可済み（開始待機中）", "已允許（等待啟動）")
         case .authorizedWhenInUse:
-            return "「使用中のみ」許可（バックグラウンド補完には「常に許可」が必要）"
+            return OHText("「使用中のみ」許可（バックグラウンド補完には「常に許可」が必要）", "僅允許使用 App 期間取用（在背景補足紀錄需要選擇「永遠」）")
         case .notDetermined:
-            return "許可待ち"
+            return OHText("許可待ち", "等待授權")
         case .denied, .restricted:
-            return "未許可（設定から許可してください）"
+            return OHText("未許可（設定から許可してください）", "尚未允許（請前往「設定」開啟）")
         @unknown default:
             return "確認中"
         }
@@ -137,60 +143,64 @@ final class LocationPresenceMonitor: NSObject, CLLocationManagerDelegate {
     }
 
     func requestFreshFix(source: LocationSampleSource) {
-        requestFreshFix(source: source, preserveSource: false)
+        refreshStatus()
+        guard UIApplication.shared.applicationState != .background,
+              isEnabled,
+              authorizationStatus == .authorizedAlways || authorizationStatus == .authorizedWhenInUse else {
+            cancelPendingFix()
+            return
+        }
+        guard pendingFixSource == nil else { return }
+        pendingFixSource = source
+        fixManager.desiredAccuracy = source == .manualSyncFix
+            ? kCLLocationAccuracyNearestTenMeters
+            : kCLLocationAccuracyHundredMeters
+        fixManager.requestLocation()
     }
 
     func requestFreshFixAndWait(source: LocationSampleSource, timeoutSeconds: TimeInterval = 4.0) async {
-        refreshStatus()
-        guard isEnabled else { return }
-        guard authorizationStatus == .authorizedAlways || authorizationStatus == .authorizedWhenInUse else { return }
+        guard UIApplication.shared.applicationState != .background else {
+            cancelPendingFix()
+            return
+        }
+        guard !Task.isCancelled else { return }
         let waiterID = UUID()
-        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
-            pendingFixContinuations.append((id: waiterID, continuation: continuation))
-            requestFreshFix(source: source, preserveSource: false)
+        let timeout = Task { @MainActor [weak self] in
+            do {
+                try await Task.sleep(for: .seconds(max(0.5, timeoutSeconds)))
+            } catch {
+                return
+            }
+            self?.resumeFixWaiter(id: waiterID)
+        }
+        defer { timeout.cancel() }
+        await withTaskCancellationHandler {
+            await withCheckedContinuation { continuation in
+                guard !Task.isCancelled else {
+                    continuation.resume()
+                    return
+                }
+                pendingFixContinuations.append((id: waiterID, continuation: continuation))
+                requestFreshFix(source: source)
+            }
+        } onCancel: { [weak self] in
             Task { @MainActor [weak self] in
-                try? await Task.sleep(for: .seconds(max(0.5, timeoutSeconds)))
                 self?.resumeFixWaiter(id: waiterID)
             }
         }
     }
 
-    private func requestFreshFix(source: LocationSampleSource, preserveSource: Bool) {
-        refreshStatus()
-        guard isEnabled else {
-            finishPendingFixRequest()
-            return
-        }
-        guard authorizationStatus == .authorizedAlways || authorizationStatus == .authorizedWhenInUse else {
-            finishPendingFixRequest()
-            return
-        }
-        if !preserveSource {
-            pendingFixSource = source
-        }
-        beginFixBackgroundTaskIfNeeded()
-        manager.desiredAccuracy = kCLLocationAccuracyNearestTenMeters
-        manager.requestLocation()
+    @objc private func didEnterBackground(_ notification: Notification) {
+        cancelPendingFix()
     }
 
-    private func beginFixBackgroundTaskIfNeeded() {
-        guard fixBackgroundTaskID == .invalid else { return }
-        fixBackgroundTaskID = UIApplication.shared.beginBackgroundTask(withName: "OurHoursLocationFix") { [weak self] in
-            Task { @MainActor [weak self] in
-                self?.finishPendingFixRequest()
-            }
-        }
-    }
-
-    private func endFixBackgroundTaskIfNeeded() {
-        if fixBackgroundTaskID != .invalid {
-            UIApplication.shared.endBackgroundTask(fixBackgroundTaskID)
-            fixBackgroundTaskID = .invalid
-        }
+    private func cancelPendingFix() {
+        if pendingFixSource != nil { fixManager.stopUpdatingLocation() }
+        finishPendingFixRequest()
     }
 
     private func finishPendingFixRequest() {
-        endFixBackgroundTaskIfNeeded()
+        pendingFixSource = nil
         let waiters = pendingFixContinuations
         pendingFixContinuations.removeAll()
         for waiter in waiters {
@@ -201,18 +211,15 @@ final class LocationPresenceMonitor: NSObject, CLLocationManagerDelegate {
     private func resumeFixWaiter(id: UUID) {
         guard let index = pendingFixContinuations.firstIndex(where: { $0.id == id }) else { return }
         let waiter = pendingFixContinuations.remove(at: index)
+        if pendingFixContinuations.isEmpty { cancelPendingFix() }
         waiter.continuation.resume()
-        if pendingFixContinuations.isEmpty {
-            endFixBackgroundTaskIfNeeded()
-        }
     }
 
     private func emitWake(_ source: String) {
+        guard !shouldSkipBackgroundWake() else { return }
         let now = Date.now
-        if let last = lastWakeAtBySource[source], now.timeIntervalSince(last) < 5 {
-            return
-        }
-        lastWakeAtBySource[source] = now
+        guard now.timeIntervalSince(lastWakeAt) >= Self.minimumCrossSourceWakeIntervalSeconds else { return }
+        lastWakeAt = now
         onWake(source)
     }
 
@@ -225,8 +232,7 @@ final class LocationPresenceMonitor: NSObject, CLLocationManagerDelegate {
     }
 
     private func startMonitoring() {
-        manager.desiredAccuracy = kCLLocationAccuracyNearestTenMeters
-        manager.allowsBackgroundLocationUpdates = (authorizationStatus == .authorizedAlways)
+        clearLegacyAnchorRegion()
         guard !isMonitoring else { return }
         if CLLocationManager.significantLocationChangeMonitoringAvailable() {
             manager.startMonitoringSignificantLocationChanges()
@@ -236,46 +242,18 @@ final class LocationPresenceMonitor: NSObject, CLLocationManagerDelegate {
     }
 
     private func stopMonitoring() {
-        clearAnchorRegion()
-        finishPendingFixRequest()
-        manager.allowsBackgroundLocationUpdates = false
+        clearLegacyAnchorRegion()
+        cancelPendingFix()
         guard isMonitoring else { return }
         manager.stopMonitoringSignificantLocationChanges()
         manager.stopMonitoringVisits()
         isMonitoring = false
     }
 
-    private func updateAnchorRegionIfNeeded(latitude: Double, longitude: Double, accuracy: Double) {
-        guard isEnabled, authorizationStatus == .authorizedAlways else { return }
-        guard accuracy >= 0, accuracy <= 100 else { return }
-        guard CLLocationManager.isMonitoringAvailable(for: CLCircularRegion.self) else { return }
-
-        if let prev = lastAnchorCoordinate {
-            let moved = LocationProximityMatcher.haversineMeters(
-                lat1: prev.latitude, lon1: prev.longitude,
-                lat2: latitude, lon2: longitude
-            )
-            if moved < 25 { return }
-        }
-
-        clearAnchorRegion()
-        let center = CLLocationCoordinate2D(latitude: latitude, longitude: longitude)
-        let region = CLCircularRegion(
-            center: center,
-            radius: Self.anchorRadiusMeters,
-            identifier: Self.anchorRegionID
-        )
-        region.notifyOnExit = true
-        region.notifyOnEntry = false
-        manager.startMonitoring(for: region)
-        lastAnchorCoordinate = center
-    }
-
-    private func clearAnchorRegion() {
-        for region in manager.monitoredRegions where region.identifier == Self.anchorRegionID {
+    private func clearLegacyAnchorRegion() {
+        for region in manager.monitoredRegions where region.identifier == Self.legacyAnchorRegionID {
             manager.stopMonitoring(for: region)
         }
-        lastAnchorCoordinate = nil
     }
 
     private func refreshStatus() {
@@ -287,10 +265,11 @@ final class LocationPresenceMonitor: NSObject, CLLocationManagerDelegate {
         refreshStatus()
         switch authorizationStatus {
         case .authorizedAlways:
+            let didUpgrade = pendingAlwaysUpgrade
             pendingAlwaysUpgrade = false
             if isEnabled {
                 startMonitoring()
-                requestFreshFix(source: .foregroundFix)
+                if didUpgrade { requestFreshFix(source: .foregroundFix) }
             }
         case .authorizedWhenInUse:
             if isEnabled && pendingAlwaysUpgrade {
@@ -307,12 +286,15 @@ final class LocationPresenceMonitor: NSObject, CLLocationManagerDelegate {
     }
 
     nonisolated func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
+        let managerID = ObjectIdentifier(manager)
         runOnMainActor { [weak self] in
-            self?.handleAuthChange()
+            guard let self, managerID == ObjectIdentifier(self.manager) else { return }
+            self.handleAuthChange()
         }
     }
 
     nonisolated func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
+        let managerID = ObjectIdentifier(manager)
         let samples = locations.map { (
             timestamp: $0.timestamp,
             latitude: $0.coordinate.latitude,
@@ -321,14 +303,19 @@ final class LocationPresenceMonitor: NSObject, CLLocationManagerDelegate {
         ) }
 
         runOnMainActor { [weak self] in
-            guard let self else { return }
-            guard self.isEnabled else {
+            guard let self, self.isEnabled else { return }
+            let isPassive = managerID == ObjectIdentifier(self.manager)
+            let source: LocationSampleSource
+            if isPassive {
+                source = .significantChange
+                self.emitWake("significantLocation")
+            } else {
+                guard let pending = self.pendingFixSource else { return }
                 self.finishPendingFixRequest()
-                return
+                guard UIApplication.shared.applicationState != .background else { return }
+                source = pending
             }
             let now = Date.now
-            self.lastCaptureDate = now
-
             let valid = samples.filter { $0.accuracy >= 0 }
             let recent = valid.filter { now.timeIntervalSince($0.timestamp) <= 180 }
             let chosen: (timestamp: Date, latitude: Double, longitude: Double, accuracy: Double)?
@@ -338,28 +325,16 @@ final class LocationPresenceMonitor: NSObject, CLLocationManagerDelegate {
                 let acceptable = valid.filter { now.timeIntervalSince($0.timestamp) <= 900 }
                 chosen = acceptable.max(by: { $0.timestamp < $1.timestamp })
             }
-            self.finishPendingFixRequest()
+            guard let best = chosen, best.accuracy <= LocationProximityMatcher.maxAcceptedAccuracyMeters else { return }
 
-            guard let best = chosen else { return }
-
-            if best.accuracy <= LocationProximityMatcher.maxAcceptedAccuracyMeters {
-                let source = self.pendingFixSource
-                self.pendingFixSource = .significantChange
-                let point = LocationPointSample(
-                    timestamp: best.timestamp,
-                    latitude: best.latitude,
-                    longitude: best.longitude,
-                    horizontalAccuracy: best.accuracy,
-                    source: source
-                )
-                self.onPoint(point)
-                self.updateAnchorRegionIfNeeded(latitude: best.latitude, longitude: best.longitude, accuracy: best.accuracy)
-            } else if self.accuracyAuthorization == .fullAccuracy,
-                      now.timeIntervalSince(self.lastCoarseRetryAt) >= 60 {
-                self.lastCoarseRetryAt = now
-                self.requestFreshFix(source: self.pendingFixSource, preserveSource: true)
-            }
-            self.emitWake("significantLocation")
+            self.lastCaptureDate = now
+            self.onPoint(LocationPointSample(
+                timestamp: best.timestamp,
+                latitude: best.latitude,
+                longitude: best.longitude,
+                horizontalAccuracy: best.accuracy,
+                source: source
+            ))
         }
     }
 
@@ -387,25 +362,15 @@ final class LocationPresenceMonitor: NSObject, CLLocationManagerDelegate {
                 recordedAt: now
             )
             self.onVisit(record, arrivalUnknown)
-            self.updateAnchorRegionIfNeeded(latitude: lat, longitude: lon, accuracy: acc)
             self.emitWake(departedAt == nil ? "locationVisitArrival" : "locationVisitDeparture")
         }
     }
 
-    nonisolated func locationManager(_ manager: CLLocationManager, didExitRegion region: CLRegion) {
-        let regionID = region.identifier
-        runOnMainActor { [weak self] in
-            guard let self, self.isEnabled, regionID == Self.anchorRegionID else { return }
-            self.clearAnchorRegion()
-            self.requestFreshFix(source: .geofenceExit)
-            self.emitWake("geofenceExit")
-        }
-    }
-
     nonisolated func locationManager(_ manager: CLLocationManager, didFailWithError error: any Error) {
-        // Transient CoreLocation errors are non-fatal; subsequent visit/SLC wakes will retry.
+        let managerID = ObjectIdentifier(manager)
         runOnMainActor { [weak self] in
-            self?.finishPendingFixRequest()
+            guard let self, managerID != ObjectIdentifier(self.manager) else { return }
+            self.finishPendingFixRequest()
         }
     }
 }

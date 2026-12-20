@@ -26,6 +26,11 @@ extension BubbleColorTheme {
         case .crimsonDawn: Color(red: 0.95, green: 0.28, blue: 0.34)
         case .easterPastel: Color(red: 0.98, green: 0.72, blue: 0.88)
         case .milkyWay: Color(red: 0.24, green: 0.34, blue: 0.78)
+        case .passportBlue: Color(red: 0.16, green: 0.44, blue: 0.82)
+        case .dreamyAurora: Color(red: 0.56, green: 0.74, blue: 0.98)
+        case .roseQuartz: Color(red: 0.98, green: 0.62, blue: 0.74)
+        case .midnightGalaxy: Color(red: 0.22, green: 0.20, blue: 0.56)
+        case .pearlIridescent: Color(red: 0.90, green: 0.92, blue: 0.98)
         }
     }
 
@@ -53,6 +58,11 @@ extension BubbleColorTheme {
         case .crimsonDawn: Color(red: 0.74, green: 0.10, blue: 0.20)
         case .easterPastel: Color(red: 0.56, green: 0.84, blue: 0.76)
         case .milkyWay: Color(red: 0.12, green: 0.16, blue: 0.52)
+        case .passportBlue: Color(red: 0.08, green: 0.22, blue: 0.54)
+        case .dreamyAurora: Color(red: 0.66, green: 0.46, blue: 0.90)
+        case .roseQuartz: Color(red: 0.78, green: 0.32, blue: 0.50)
+        case .midnightGalaxy: Color(red: 0.08, green: 0.07, blue: 0.28)
+        case .pearlIridescent: Color(red: 0.74, green: 0.68, blue: 0.90)
         }
     }
 
@@ -80,6 +90,11 @@ extension BubbleColorTheme {
         case .crimsonDawn: Color(red: 1.00, green: 0.86, blue: 0.56)
         case .easterPastel: Color(red: 1.00, green: 0.95, blue: 0.68)
         case .milkyWay: Color(red: 0.56, green: 0.88, blue: 1.00)
+        case .passportBlue: Color(red: 0.58, green: 0.84, blue: 1.00)
+        case .dreamyAurora: Color(red: 0.98, green: 0.88, blue: 1.00)
+        case .roseQuartz: Color(red: 1.00, green: 0.88, blue: 0.94)
+        case .midnightGalaxy: Color(red: 0.62, green: 0.56, blue: 1.00)
+        case .pearlIridescent: Color(red: 1.00, green: 0.96, blue: 0.98)
         }
     }
 
@@ -163,6 +178,58 @@ extension BubbleColorTheme {
                 startPoint: .topLeading,
                 endPoint: .bottomTrailing
             )
+        case .passportBlue:
+            return LinearGradient(
+                colors: [
+                    Color(red: 0.58, green: 0.86, blue: 1.00),
+                    Color(red: 0.16, green: 0.44, blue: 0.82),
+                    Color(red: 0.08, green: 0.22, blue: 0.54)
+                ],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            )
+        case .dreamyAurora:
+            return LinearGradient(
+                colors: [
+                    Color(red: 0.54, green: 0.94, blue: 0.88),
+                    Color(red: 0.58, green: 0.72, blue: 1.00),
+                    Color(red: 0.96, green: 0.64, blue: 0.90)
+                ],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            )
+        case .roseQuartz:
+            return LinearGradient(
+                colors: [
+                    Color(red: 1.00, green: 0.78, blue: 0.46),
+                    Color(red: 1.00, green: 0.46, blue: 0.72),
+                    Color(red: 0.76, green: 0.44, blue: 0.96)
+                ],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            )
+        case .midnightGalaxy:
+            return LinearGradient(
+                colors: [
+                    Color(red: 0.14, green: 0.78, blue: 0.98),
+                    Color(red: 0.66, green: 0.18, blue: 0.80),
+                    Color(red: 0.12, green: 0.14, blue: 0.52)
+                ],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            )
+        case .pearlIridescent:
+            return LinearGradient(
+                colors: [
+                    Color(red: 0.46, green: 0.92, blue: 1.00),
+                    Color(red: 1.00, green: 0.64, blue: 0.88),
+                    Color(red: 0.48, green: 0.98, blue: 0.76),
+                    Color(red: 1.00, green: 0.92, blue: 0.48),
+                    Color(red: 0.74, green: 0.62, blue: 1.00)
+                ],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            )
         default:
             return LinearGradient(
                 colors: [glowColor, tintColor, deepTintColor],
@@ -206,6 +273,36 @@ extension BubbleColorTheme {
                 Color(red: 0.24, green: 0.34, blue: 0.78).opacity(0.86),
                 Color(red: 0.12, green: 0.16, blue: 0.52).opacity(0.86)
             ]
+        case .passportBlue:
+            return [
+                Color(red: 0.58, green: 0.86, blue: 1.00).opacity(0.82),
+                Color(red: 0.16, green: 0.44, blue: 0.82).opacity(0.86),
+                Color(red: 0.08, green: 0.22, blue: 0.54).opacity(0.88)
+            ]
+        case .dreamyAurora:
+            return [
+                Color(red: 0.58, green: 0.94, blue: 0.88).opacity(0.80),
+                Color(red: 0.62, green: 0.74, blue: 1.00).opacity(0.84),
+                Color(red: 0.94, green: 0.62, blue: 0.88).opacity(0.82)
+            ]
+        case .roseQuartz:
+            return [
+                Color(red: 1.00, green: 0.93, blue: 0.96).opacity(0.86),
+                Color(red: 0.98, green: 0.68, blue: 0.80).opacity(0.84),
+                Color(red: 0.82, green: 0.40, blue: 0.56).opacity(0.82)
+            ]
+        case .midnightGalaxy:
+            return [
+                Color(red: 0.62, green: 0.56, blue: 1.00).opacity(0.76),
+                Color(red: 0.22, green: 0.20, blue: 0.56).opacity(0.88),
+                Color(red: 0.08, green: 0.07, blue: 0.28).opacity(0.90)
+            ]
+        case .pearlIridescent:
+            return [
+                Color(red: 1.00, green: 0.96, blue: 0.98).opacity(0.92),
+                Color(red: 0.90, green: 0.95, blue: 1.00).opacity(0.88),
+                Color(red: 0.82, green: 0.78, blue: 0.94).opacity(0.84)
+            ]
         default:
             return [
                 glowColor.opacity(0.76),
@@ -215,17 +312,244 @@ extension BubbleColorTheme {
         }
     }
 
-    func bubbleSphereFill(size: CGFloat) -> RadialGradient {
-        RadialGradient(
-            colors: bubbleGradientColors,
-            center: UnitPoint(x: 0.30, y: 0.28),
+    var isAnimatedPlusColor: Bool {
+        switch self {
+        case .roseQuartz, .midnightGalaxy, .pearlIridescent:
+            true
+        default:
+            false
+        }
+    }
+
+    var isAnimatedSpecialColor: Bool {
+        switch self {
+        case .roseQuartz, .midnightGalaxy, .pearlIridescent, .milkyWay, .dreamyAurora:
+            true
+        default:
+            false
+        }
+    }
+
+    func bubbleSphereFill(size: CGFloat, time: TimeInterval = 0) -> RadialGradient {
+        guard isAnimatedSpecialColor, time != 0 else {
+            return RadialGradient(
+                colors: bubbleGradientColors,
+                center: UnitPoint(x: 0.30, y: 0.28),
+                startRadius: 0,
+                endRadius: size * 0.82
+            )
+        }
+        let speedX: Double
+        let speedY: Double
+        let ampX: Double
+        let ampY: Double
+        switch self {
+        case .midnightGalaxy:
+            speedX = 1.45; speedY = 1.15; ampX = 0.22; ampY = 0.20
+        case .milkyWay:
+            speedX = 1.20; speedY = 0.95; ampX = 0.20; ampY = 0.18
+        case .dreamyAurora:
+            speedX = 1.35; speedY = 1.10; ampX = 0.24; ampY = 0.20
+        case .roseQuartz:
+            speedX = 1.55; speedY = 1.25; ampX = 0.20; ampY = 0.18
+        case .pearlIridescent:
+            speedX = 1.65; speedY = 1.35; ampX = 0.24; ampY = 0.20
+        default:
+            speedX = 1.4; speedY = 1.2; ampX = 0.18; ampY = 0.16
+        }
+        let driftX = 0.42 + cos(time * speedX) * ampX
+        let driftY = 0.38 + sin(time * speedY) * ampY
+        return RadialGradient(
+            colors: animatedSpecialGradientColors(time: time),
+            center: UnitPoint(x: driftX, y: driftY),
             startRadius: 0,
-            endRadius: size * 0.82
+            endRadius: size * 0.92
+        )
+    }
+
+    func bubbleRimGradient(time: TimeInterval = 0) -> LinearGradient {
+        guard isAnimatedSpecialColor, time != 0 else {
+            return LinearGradient(
+                colors: [
+                    glowColor.opacity(0.92),
+                    tintColor.opacity(0.32),
+                    deepTintColor.opacity(0.72)
+                ],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            )
+        }
+        let angle = time * 1.6
+        let dx = cos(angle) * 0.5
+        let dy = sin(angle) * 0.5
+        let colors = animatedSpecialGradientColors(time: time)
+        return LinearGradient(
+            colors: [
+                colors[0].opacity(0.94),
+                colors[1].opacity(0.72),
+                colors[2].opacity(0.90)
+            ],
+            startPoint: UnitPoint(x: 0.5 + dx, y: 0.5 + dy),
+            endPoint: UnitPoint(x: 0.5 - dx, y: 0.5 - dy)
         )
     }
 
     func bubbleSurfaceColors(size: CGFloat) -> RadialGradient {
         bubbleSphereFill(size: size)
+    }
+
+    private func animatedSpecialGradientColors(time: TimeInterval) -> [Color] {
+        func cyclePalette(_ stops: [(Double, Double, Double)], phase: Double, opacity: Double) -> Color {
+            let count = stops.count
+            guard count > 0 else { return .clear }
+            let wrapped = phase.truncatingRemainder(dividingBy: Double(count))
+            let positive = wrapped < 0 ? wrapped + Double(count) : wrapped
+            let idx = Int(positive) % count
+            let nextIdx = (idx + 1) % count
+            let t = positive - floor(positive)
+            let smoothT = t * t * (3.0 - 2.0 * t)
+            let a = stops[idx]
+            let b = stops[nextIdx]
+            return Color(
+                red: a.0 + (b.0 - a.0) * smoothT,
+                green: a.1 + (b.1 - a.1) * smoothT,
+                blue: a.2 + (b.2 - a.2) * smoothT
+            )
+            .opacity(opacity)
+        }
+
+        switch self {
+        case .roseQuartz:
+            let cores: [(Double, Double, Double)] = [
+                (1.00, 0.95, 0.97),
+                (1.00, 0.93, 0.78),
+                (0.96, 0.86, 1.00),
+                (1.00, 0.87, 0.92)
+            ]
+            let mids: [(Double, Double, Double)] = [
+                (0.99, 0.64, 0.80),
+                (1.00, 0.76, 0.56),
+                (0.84, 0.60, 0.98),
+                (0.98, 0.52, 0.72)
+            ]
+            let deeps: [(Double, Double, Double)] = [
+                (0.84, 0.42, 0.62),
+                (0.92, 0.52, 0.48),
+                (0.66, 0.40, 0.86),
+                (0.86, 0.34, 0.56)
+            ]
+            let phase = time * 1.15
+            return [
+                cyclePalette(cores, phase: phase, opacity: 0.94),
+                cyclePalette(mids, phase: phase + 0.55, opacity: 0.88),
+                cyclePalette(deeps, phase: phase + 1.55, opacity: 0.86)
+            ]
+        case .midnightGalaxy:
+            let cores: [(Double, Double, Double)] = [
+                (0.48, 0.76, 1.00),
+                (0.82, 0.54, 1.00),
+                (0.46, 0.90, 0.94),
+                (0.64, 0.58, 1.00)
+            ]
+            let mids: [(Double, Double, Double)] = [
+                (0.24, 0.24, 0.66),
+                (0.50, 0.22, 0.74),
+                (0.16, 0.42, 0.78),
+                (0.34, 0.24, 0.76)
+            ]
+            let deeps: [(Double, Double, Double)] = [
+                (0.09, 0.09, 0.32),
+                (0.24, 0.10, 0.44),
+                (0.08, 0.18, 0.42),
+                (0.14, 0.10, 0.38)
+            ]
+            let phase = time * 1.10
+            return [
+                cyclePalette(cores, phase: phase, opacity: 0.86),
+                cyclePalette(mids, phase: phase + 0.65, opacity: 0.90),
+                cyclePalette(deeps, phase: phase + 1.75, opacity: 0.94)
+            ]
+        case .pearlIridescent:
+            let cores: [(Double, Double, Double)] = [
+                (1.00, 0.98, 1.00),
+                (0.88, 0.99, 1.00),
+                (1.00, 0.97, 0.86),
+                (0.92, 1.00, 0.95),
+                (0.97, 0.92, 1.00)
+            ]
+            let mids: [(Double, Double, Double)] = [
+                (0.64, 0.94, 1.00),
+                (1.00, 0.76, 0.92),
+                (0.66, 0.98, 0.86),
+                (1.00, 0.93, 0.66),
+                (0.82, 0.74, 1.00)
+            ]
+            let deeps: [(Double, Double, Double)] = [
+                (0.76, 0.84, 0.98),
+                (0.92, 0.72, 0.90),
+                (0.66, 0.88, 0.88),
+                (0.92, 0.84, 0.72),
+                (0.78, 0.70, 0.96)
+            ]
+            let phase = time * 1.30
+            return [
+                cyclePalette(cores, phase: phase, opacity: 0.95),
+                cyclePalette(mids, phase: phase + 0.75, opacity: 0.86),
+                cyclePalette(deeps, phase: phase + 2.10, opacity: 0.84)
+            ]
+        case .milkyWay:
+            let cores: [(Double, Double, Double)] = [
+                (0.50, 0.84, 1.00),
+                (0.66, 0.72, 1.00),
+                (0.46, 0.92, 0.98),
+                (0.76, 0.70, 1.00)
+            ]
+            let mids: [(Double, Double, Double)] = [
+                (0.24, 0.36, 0.78),
+                (0.36, 0.28, 0.76),
+                (0.16, 0.44, 0.80),
+                (0.28, 0.34, 0.78)
+            ]
+            let deeps: [(Double, Double, Double)] = [
+                (0.11, 0.15, 0.46),
+                (0.19, 0.13, 0.48),
+                (0.09, 0.21, 0.50),
+                (0.14, 0.16, 0.46)
+            ]
+            let phase = time * 0.95
+            return [
+                cyclePalette(cores, phase: phase, opacity: 0.84),
+                cyclePalette(mids, phase: phase + 0.60, opacity: 0.88),
+                cyclePalette(deeps, phase: phase + 1.60, opacity: 0.92)
+            ]
+        case .dreamyAurora:
+            let cores: [(Double, Double, Double)] = [
+                (0.64, 0.98, 0.90),
+                (0.76, 0.86, 1.00),
+                (1.00, 0.80, 0.94),
+                (0.72, 0.96, 0.98)
+            ]
+            let mids: [(Double, Double, Double)] = [
+                (0.48, 0.88, 0.92),
+                (0.66, 0.68, 1.00),
+                (0.98, 0.64, 0.88),
+                (0.52, 0.94, 0.82)
+            ]
+            let deeps: [(Double, Double, Double)] = [
+                (0.54, 0.62, 0.94),
+                (0.84, 0.54, 0.90),
+                (0.48, 0.78, 0.92),
+                (0.72, 0.56, 0.92)
+            ]
+            let phase = time * 1.15
+            return [
+                cyclePalette(cores, phase: phase, opacity: 0.86),
+                cyclePalette(mids, phase: phase + 0.70, opacity: 0.86),
+                cyclePalette(deeps, phase: phase + 1.85, opacity: 0.84)
+            ]
+        default:
+            return bubbleGradientColors
+        }
     }
 }
 
@@ -267,7 +591,7 @@ struct BubbleColorSwatches: View {
                     Circle()
                         .fill(color.swatchGradient)
                         .overlay {
-                            if color == .clear || color == .auroraPrism {
+                            if color == .clear || color == .auroraPrism || color == .dreamyAurora || color == .pearlIridescent {
                                 Circle().strokeBorder(
                                     AngularGradient(
                                         colors: [
@@ -315,7 +639,7 @@ struct BubbleColorSwatches: View {
 private extension BubbleColorTheme {
     var prefersLightForeground: Bool {
         switch self {
-        case .oceanDeep, .moonlight, .santaRuby, .chocoMocha, .berryRose, .crimsonDawn, .milkyWay:
+        case .oceanDeep, .moonlight, .santaRuby, .chocoMocha, .berryRose, .crimsonDawn, .milkyWay, .passportBlue, .midnightGalaxy:
             return true
         default:
             return false

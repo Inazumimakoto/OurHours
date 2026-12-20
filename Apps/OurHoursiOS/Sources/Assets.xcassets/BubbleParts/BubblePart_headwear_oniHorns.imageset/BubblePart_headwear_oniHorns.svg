@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="184.32" height="184.32" viewBox="0 0 184.32 184.32">
+  <defs>
+    <linearGradient id="onHorn" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFF28C"/>
+      <stop offset="60%" stop-color="#FFC938"/>
+      <stop offset="100%" stop-color="#E69A14"/>
+    </linearGradient>
+  </defs>
+  <g transform="translate(28.16, 28.16)">
+    <g transform="translate(47, 13) rotate(-18)">
+      <path d="M -7 5 C -7 -4, -3 -16, 0 -17 C 3 -16, 7 -4, 7 5 Q 0 8 -7 5 Z" fill="url(#onHorn)" stroke="#9C5D0E" stroke-width="1.9" stroke-linejoin="round"/>
+      <path d="M -5 0 Q 0 2 5 0 M -3.5 -6 Q 0 -4.5 3.5 -6" fill="none" stroke="#9C5D0E" stroke-width="1.8" stroke-linecap="round"/>
+    </g>
+    <g transform="translate(81, 13) rotate(18)">
+      <path d="M -7 5 C -7 -4, -3 -16, 0 -17 C 3 -16, 7 -4, 7 5 Q 0 8 -7 5 Z" fill="url(#onHorn)" stroke="#9C5D0E" stroke-width="1.9" stroke-linejoin="round"/>
+      <path d="M -5 0 Q 0 2 5 0 M -3.5 -6 Q 0 -4.5 3.5 -6" fill="none" stroke="#9C5D0E" stroke-width="1.8" stroke-linecap="round"/>
+    </g>
+    <path d="M 39 17 C 37 11, 44 8, 49 11 C 53 7, 61 7, 64 11 C 67 7, 75 7, 79 11 C 84 8, 91 11, 89 17 Q 64 21 39 17 Z" fill="#FFE066" stroke="#BA7D14" stroke-width="1.7" stroke-linejoin="round"/>
+  </g>
+</svg>

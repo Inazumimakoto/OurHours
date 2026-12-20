@@ -1,4 +1,5 @@
 import OurHoursCore
+import StoreKit
 import SwiftUI
 import UIKit
 
@@ -10,13 +11,16 @@ struct RootFoamView: View {
     let onSelectDebugPreset: ((DebugPreviewPreset?) -> Void)?
     #endif
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.requestReview) private var requestReview
     @State private var tab = FoamTab.home
     @State private var burst: FoamBurstEvent?
     @State private var lastBurstTimestamp = Date.distantPast
     @State private var showSettings = false
     @State private var showPairing = false
     @State private var showBubbleCustomizer = false
+    @State private var customizerInitialMode: CustomizerMode = .bubble
     @State private var customizerInitialCategory: BubbleCustomizationCategory = .color
+    @State private var customizerInitialHomeDecorCategory: HomeDecorSlotCategory = .aura
     @State private var showOnboardingReplay = false
     @State private var pendingOnboardingReplay = false
     @State private var month = Date.now
@@ -24,7 +28,11 @@ struct RootFoamView: View {
     @State private var homeUnknownEndRoute: SelectedDayRoute?
     @State private var pendingMapFocusCoordinate: GeoCoordinate?
     @State private var isMapFullScreen = false
-    @State private var isGalleryTabBarCollapsed = false
+    @State private var isTabBarCollapsed = false
+    @State private var pendingOpenMapConquest = false
+    @State private var coupleRequestedSection: CoupleHubSection? = nil
+    @State private var coupleRequestedMissionCompleted = false
+    @State private var presentingCalendarRecapPeriod: CoupleRecapPeriod?
 
     #if DEBUG
     init(
@@ -46,6 +54,11 @@ struct RootFoamView: View {
                     date: ScreenshotDemo.demoDayDate, startAdding: false, focusEncounterID: nil
                 ))
             }
+        case .couple:
+            _tab = State(initialValue: .couple)
+        case .conquest:
+            _tab = State(initialValue: .map)
+            _pendingOpenMapConquest = State(initialValue: true)
         case .gallery:
             _tab = State(initialValue: .gallery)
         case .map:
@@ -77,7 +90,7 @@ struct RootFoamView: View {
     }
 
     private var mainContent: some View {
-        let isTabBarHidden = (tab == .gallery && isGalleryTabBarCollapsed)
+        let isTabBarHidden = isTabBarCollapsed && (tab == .calendar || tab == .gallery || tab == .couple)
 
         return ZStack {
             FoamTheme.sky(together: false).ignoresSafeArea()
@@ -85,7 +98,7 @@ struct RootFoamView: View {
                 .animation(.easeInOut(duration: 1), value: appModel.isTogetherNow)
             FoamAmbientBackgroundView(
                 isTogether: appModel.isTogetherNow,
-                softened: tab == .calendar || tab == .gallery
+                softened: tab == .calendar || tab == .gallery || tab == .couple
             ).ignoresSafeArea()
             FoamTapObserverView(excludedBottomHeight: isTabBarHidden ? 24 : 112) { normalizedPoint in
                 emitScreenPuff(at: normalizedPoint)
@@ -115,6 +128,7 @@ struct RootFoamView: View {
                     CalendarView(
                         displayedMonth: $month,
                         pendingRoute: $pendingDayRoute,
+                        isTabBarCollapsed: $isTabBarCollapsed,
                         onFocusMapCoordinate: { coord in
                             pendingMapFocusCoordinate = coord
                             withAnimation(reduceMotion ? nil : .spring(response: 0.34, dampingFraction: 0.76)) {
@@ -122,10 +136,9 @@ struct RootFoamView: View {
                             }
                         }
                     )
-                    .padding(.bottom, 96)
                 case .gallery:
                     MemoriesGalleryView(
-                        isTabBarCollapsed: $isGalleryTabBarCollapsed,
+                        isTabBarCollapsed: $isTabBarCollapsed,
                         onFocusMapCoordinate: { coord in
                             pendingMapFocusCoordinate = coord
                             withAnimation(reduceMotion ? nil : .spring(response: 0.34, dampingFraction: 0.76)) {
@@ -148,9 +161,49 @@ struct RootFoamView: View {
                     MemoriesMapView(
                         focusCoordinate: $pendingMapFocusCoordinate,
                         isFullScreen: $isMapFullScreen,
+                        openConquestOnAppear: $pendingOpenMapConquest,
                         onOpenCalendar: {
                             withAnimation(reduceMotion ? nil : .spring(response: 0.34, dampingFraction: 0.76)) {
                                 tab = .calendar
+                            }
+                        }
+                    )
+                case .couple:
+                    CoupleHubView(
+                        isTabBarCollapsed: $isTabBarCollapsed,
+                        requestedSection: $coupleRequestedSection,
+                        requestedMissionShowCompleted: $coupleRequestedMissionCompleted,
+                        onOpenDayDate: { date in
+                            month = date
+                            pendingDayRoute = SelectedDayRoute(
+                                date: date,
+                                startAdding: false,
+                                focusEncounterID: nil
+                            )
+                            withAnimation(reduceMotion ? nil : .spring(response: 0.34, dampingFraction: 0.76)) {
+                                tab = .calendar
+                            }
+                        },
+                        onFocusMapCoordinate: { coord in
+                            pendingMapFocusCoordinate = coord
+                            withAnimation(reduceMotion ? nil : .spring(response: 0.34, dampingFraction: 0.76)) {
+                                tab = .map
+                            }
+                        },
+                        onOpenCustomizer: { category in
+                            customizerInitialMode = .bubble
+                            customizerInitialCategory = category
+                            showBubbleCustomizer = true
+                        },
+                        onOpenHomeDecor: { slot in
+                            customizerInitialMode = .homeDecor
+                            customizerInitialHomeDecorCategory = slot
+                            showBubbleCustomizer = true
+                        },
+                        onOpenMapConquest: {
+                            pendingOpenMapConquest = true
+                            withAnimation(reduceMotion ? nil : .spring(response: 0.34, dampingFraction: 0.76)) {
+                                tab = .map
                             }
                         }
                     )
@@ -160,10 +213,24 @@ struct RootFoamView: View {
                 FoamChromeOverlay(
                     isTogether: appModel.isTogetherNow,
                     showsCustomizerButton: tab == .home,
-                    hasUnseenUnlocks: !appModel.unseenUnlockedItemIDs.isEmpty,
+                    hasUnseenUnlocks: appModel.hasAnyUnseenCustomizationUnlocks,
                     onOpenCustomizer: {
-                        customizerInitialCategory = .color
+                        if appModel.unseenUnlockedItemIDs.isEmpty && !appModel.unseenUnlockedHomeDecorIDs.isEmpty {
+                            customizerInitialMode = .homeDecor
+                        } else {
+                            customizerInitialMode = .bubble
+                            customizerInitialCategory = .color
+                        }
                         showBubbleCustomizer = true
+                    },
+                    showsCalendarReportButton: tab == .calendar,
+                    isPlusActive: appModel.isPlusActive,
+                    onOpenCalendarReport: {
+                        if appModel.isPlusActive {
+                            presentingCalendarRecapPeriod = appModel.recapMonth(for: month)
+                        } else {
+                            appModel.activePaywallTrigger = .recap
+                        }
                     },
                     onOpenSettings: { showSettings = true }
                 )
@@ -172,11 +239,9 @@ struct RootFoamView: View {
                     Spacer()
                     FoamTabBar(selected: $tab, isTogether: appModel.isTogetherNow, onBurst: emitTabSplash)
                         .background {
-                            if tab == .gallery {
-                                galleryTabBarFadeBackdrop
-                                    .padding(.top, -46)
-                                    .ignoresSafeArea(edges: .bottom)
-                            }
+                            tabBarFadeBackdrop
+                                .padding(.top, -46)
+                                .ignoresSafeArea(edges: .bottom)
                         }
                 }
                 .offset(y: isTabBarHidden ? 172 : 0)
@@ -185,12 +250,13 @@ struct RootFoamView: View {
                 .animation(reduceMotion ? nil : .spring(response: 0.34, dampingFraction: 0.84), value: isTabBarHidden)
                 .transition(.move(edge: .bottom).combined(with: .opacity))
             }
-            VStack {
+            VStack(spacing: 8) {
                 if let banner = appModel.activeUnlockBanner {
                     BubbleUnlockToastBanner(
                         banner: banner,
                         isTogether: appModel.isTogetherNow,
                         onOpenCustomizer: { category in
+                            customizerInitialMode = .bubble
                             customizerInitialCategory = category
                             showBubbleCustomizer = true
                         },
@@ -198,12 +264,30 @@ struct RootFoamView: View {
                             appModel.dismissUnlockBanner()
                         }
                     )
-                    .padding(.top, 58)
+                    .transition(.move(edge: .top).combined(with: .opacity))
+                }
+                if let missionBanner = appModel.activeMissionBanner {
+                    MissionAchievementToastBanner(
+                        banner: missionBanner,
+                        isTogether: appModel.isTogetherNow,
+                        onOpenMissions: {
+                            coupleRequestedMissionCompleted = true
+                            coupleRequestedSection = .missions
+                            withAnimation(reduceMotion ? nil : .spring(response: 0.34, dampingFraction: 0.76)) {
+                                tab = .couple
+                            }
+                        },
+                        onDismiss: {
+                            appModel.dismissMissionBanner()
+                        }
+                    )
                     .transition(.move(edge: .top).combined(with: .opacity))
                 }
                 Spacer()
             }
+            .padding(.top, 58)
             .animation(reduceMotion ? nil : .spring(response: 0.36, dampingFraction: 0.82), value: appModel.activeUnlockBanner?.id)
+            .animation(reduceMotion ? nil : .spring(response: 0.36, dampingFraction: 0.82), value: appModel.activeMissionBanner?.id)
             FoamTapBurstsOverlayView(burstEvent: burst).ignoresSafeArea()
             #if DEBUG
             if ScreenshotScene.current == nil, let activeDebugPreset {
@@ -212,7 +296,7 @@ struct RootFoamView: View {
                         Text("DEV: \(activeDebugPreset.shortBadgeTitle)")
                             .font(FoamFont.bold(12, relativeTo: .caption))
                             .foregroundStyle(FoamTheme.ink)
-                        Button("戻す") {
+                        Button(OHText("戻す", "復原")) {
                             onSelectDebugPreset?(nil)
                         }
                         .font(FoamFont.bold(12, relativeTo: .caption))
@@ -259,7 +343,19 @@ struct RootFoamView: View {
         }
         .sheet(isPresented: $showPairing) { PairingView() }
         .sheet(isPresented: $showBubbleCustomizer) {
-            BubbleCustomizerView(initialCategory: customizerInitialCategory)
+            BubbleCustomizerView(
+                initialMode: customizerInitialMode,
+                initialCategory: customizerInitialCategory,
+                initialHomeDecorCategory: customizerInitialHomeDecorCategory
+            )
+            .environment(appModel)
+        }
+        .plusPaywallCover(item: Binding(
+            get: { appModel.activePaywallTrigger },
+            set: { appModel.activePaywallTrigger = $0 }
+        ))
+        .fullScreenCover(item: $presentingCalendarRecapPeriod) {
+            CoupleRecapView(initialPeriod: $0)
                 .environment(appModel)
         }
         .fullScreenCover(item: $homeUnknownEndRoute) { route in
@@ -267,7 +363,7 @@ struct RootFoamView: View {
                 date: route.date,
                 startAdding: route.startAdding,
                 focusEncounterID: route.focusEncounterID,
-                backAccessibilityLabel: "ホームに戻る",
+                backAccessibilityLabel: OHText("ホームに戻る", "回到首頁"),
                 onFocusMapCoordinate: { coord in
                     pendingMapFocusCoordinate = coord
                     withAnimation(reduceMotion ? nil : .spring(response: 0.34, dampingFraction: 0.76)) {
@@ -280,14 +376,27 @@ struct RootFoamView: View {
             if newTab != .map && isMapFullScreen {
                 isMapFullScreen = false
             }
-            if newTab != .gallery && isGalleryTabBarCollapsed {
-                isGalleryTabBarCollapsed = false
+            if isTabBarCollapsed {
+                isTabBarCollapsed = false
             }
+        }
+        .onChange(of: appModel.pendingRouteToMissions) { _, shouldRoute in
+            guard shouldRoute else { return }
+            appModel.pendingRouteToMissions = false
+            coupleRequestedMissionCompleted = true
+            coupleRequestedSection = .missions
+            withAnimation(reduceMotion ? nil : .spring(response: 0.34, dampingFraction: 0.76)) {
+                tab = .couple
+            }
+        }
+        .onChange(of: appModel.reviewPromptRequestToken) { _, token in
+            guard token > 0 else { return }
+            requestReview()
         }
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.22), value: isMapFullScreen)
     }
 
-    private var galleryTabBarFadeBackdrop: some View {
+    private var tabBarFadeBackdrop: some View {
         let fadeColors = appModel.isTogetherNow
             ? [
                 Color(red: 0.996, green: 0.902, blue: 0.847).opacity(0),

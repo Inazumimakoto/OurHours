@@ -113,18 +113,18 @@ struct PlanEventEditorSheet: View {
                     VStack(spacing: 14) {
                         editorCard {
                             VStack(alignment: .leading, spacing: 10) {
-                                Text("タイトル")
+                                Text(OHText("タイトル", "標題"))
                                     .font(FoamFont.bold(13, relativeTo: .caption))
                                     .foregroundStyle(FoamTheme.ink.opacity(0.68))
 
-                                TextField("例：箱根温泉旅行、ディズニーデート", text: $title)
+                                TextField(OHText("例：箱根温泉旅行、ディズニーデート", "例如：箱根溫泉之旅、迪士尼約會"), text: $title)
                                     .font(FoamFont.bold(17, relativeTo: .headline))
                                     .foregroundStyle(FoamTheme.ink)
                                     .padding(.horizontal, 12)
                                     .padding(.vertical, 10)
                                     .background(Color.white.opacity(0.84), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
 
-                                Text("アイコン")
+                                Text(OHText("アイコン", "圖示"))
                                     .font(FoamFont.bold(13, relativeTo: .caption))
                                     .foregroundStyle(FoamTheme.ink.opacity(0.68))
                                     .padding(.top, 4)
@@ -173,7 +173,7 @@ struct PlanEventEditorSheet: View {
                         editorCard {
                             VStack(alignment: .leading, spacing: 10) {
                                 Toggle(isOn: $isMultiDay) {
-                                    Text("複数日（旅行・お泊まり）")
+                                    Text(OHText("複数日（旅行・お泊まり）", "跨日行程（旅行、過夜）"))
                                         .font(FoamFont.bold(14.5, relativeTo: .subheadline))
                                         .foregroundStyle(FoamTheme.ink)
                                 }
@@ -183,34 +183,36 @@ struct PlanEventEditorSheet: View {
                                     .overlay(FoamTheme.ink.opacity(0.08))
 
                                 DatePicker(
-                                    isMultiDay ? "はじまり" : "日付",
+                                    isMultiDay ? OHText("はじまり", "開始日期") : OHText("日付", "日期"),
                                     selection: $startDate,
                                     displayedComponents: .date
                                 )
-                                .environment(\.locale, Locale(identifier: "ja_JP"))
+                                .environment(\.locale, Locale(identifier: OHText("ja_JP", "zh_Hant_TW")))
                                 .font(FoamFont.bold(14.5, relativeTo: .subheadline))
 
                                 if isMultiDay {
                                     DatePicker(
-                                        "おわり",
+                                        OHText("おわり", "結束日期"),
                                         selection: $endDate,
                                         in: startDate...,
                                         displayedComponents: .date
                                     )
-                                    .environment(\.locale, Locale(identifier: "ja_JP"))
+                                    .environment(\.locale, Locale(identifier: OHText("ja_JP", "zh_Hant_TW")))
                                     .font(FoamFont.bold(14.5, relativeTo: .subheadline))
                                 }
                             }
                         }
 
+                        CyclePlanHint(start: startDate, end: isMultiDay ? endDate : startDate)
+
                         editorCard {
                             VStack(alignment: .leading, spacing: 8) {
-                                Text("計画メモ・行きたいところ")
+                                Text(OHText("計画メモ・行きたいところ", "行程筆記與想去的地方"))
                                     .font(FoamFont.bold(13, relativeTo: .caption))
                                     .foregroundStyle(FoamTheme.ink.opacity(0.68))
 
                                 TextField(
-                                    "行きたい場所や宿のメモ、当日のおもいでなど…",
+                                    OHText("行きたい場所や宿のメモ、当日のおもいでなど…", "記下想去的地方、住宿資訊或當天的回憶⋯"),
                                     text: $memo,
                                     axis: .vertical
                                 )
@@ -225,7 +227,7 @@ struct PlanEventEditorSheet: View {
                         editorCard {
                             VStack(alignment: .leading, spacing: 12) {
                                 HStack {
-                                    Text("やりたいこと・持ち物リスト")
+                                    Text(OHText("やりたいこと・持ち物リスト", "想做的事與攜帶物品清單"))
                                         .font(FoamFont.bold(13, relativeTo: .caption))
                                         .foregroundStyle(FoamTheme.ink.opacity(0.68))
                                     Spacer()
@@ -235,7 +237,7 @@ struct PlanEventEditorSheet: View {
                                         HStack(spacing: 4) {
                                             Image(systemName: "plus.circle.fill")
                                                 .font(.system(size: 11, weight: .bold))
-                                            Text("まとめて追加")
+                                            Text(OHText("まとめて追加", "批次新增"))
                                                 .font(FoamFont.bold(11.5, relativeTo: .caption2))
                                         }
                                         .foregroundStyle(FoamTheme.warmAccent)
@@ -280,7 +282,7 @@ struct PlanEventEditorSheet: View {
                                     HStack(spacing: 8) {
                                         PlanRapidEntryField(
                                             text: $newChecklistTitle,
-                                            placeholder: newItemKind == .todo ? "やりたいことを入力…" : "持ち物を入力…",
+                                            placeholder: newItemKind == .todo ? OHText("やりたいことを入力…", "輸入想做的事⋯") : OHText("持ち物を入力…", "輸入要帶的物品⋯"),
                                             isEnabled: true,
                                             autoFocusOnAppear: false,
                                             focusRequest: checklistFocusRequest,
@@ -294,7 +296,7 @@ struct PlanEventEditorSheet: View {
                                         Button {
                                             appendChecklistDraftFromKeyboard()
                                         } label: {
-                                            Text("追加")
+                                            Text(OHText("追加", "新增"))
                                                 .font(FoamFont.bold(12.5, relativeTo: .caption))
                                                 .foregroundStyle(.white)
                                                 .padding(.horizontal, 13)
@@ -317,7 +319,7 @@ struct PlanEventEditorSheet: View {
                             Button(role: .destructive) {
                                 showDeleteConfirm = true
                             } label: {
-                                Text("この予定・アルバムを削除")
+                                Text(OHText("この予定・アルバムを削除", "刪除此行程與相簿"))
                                     .font(FoamFont.bold(14, relativeTo: .subheadline))
                                     .foregroundStyle(.red)
                                     .frame(maxWidth: .infinity)
@@ -333,14 +335,14 @@ struct PlanEventEditorSheet: View {
                 }
                 .scrollDismissesKeyboard(.interactively)
             }
-            .navigationTitle(existingPlan == nil ? "予定・アルバムを追加" : "予定・アルバムを編集")
+            .navigationTitle(existingPlan == nil ? OHText("予定・アルバムを追加", "新增行程與相簿") : OHText("予定・アルバムを編集", "編輯行程與相簿"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("キャンセル") { dismiss() }
+                    Button(OHText("キャンセル", "取消")) { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("保存") {
+                    Button(OHText("保存", "儲存")) {
                         commitAndDismiss()
                     }
                     .fontWeight(.bold)
@@ -354,17 +356,17 @@ struct PlanEventEditorSheet: View {
             }
             .sheet(isPresented: $showRapidComposer) {
                 PlanChecklistComposerSheet(
-                    planTitle: trimmedTitle.isEmpty ? "予定リスト" : trimmedTitle,
+                    planTitle: trimmedTitle.isEmpty ? OHText("予定リスト", "行程清單") : trimmedTitle,
                     target: .draft($checklist),
                     initialKind: newItemKind
                 )
             }
             .confirmationDialog(
-                "この予定・アルバムを削除しますか？\n（写真や日別メモ自体は消えません）",
+                OHText("この予定・アルバムを削除しますか？\n（写真や日別メモ自体は消えません）", "要刪除此行程與相簿嗎？\n（照片和每日筆記都會保留）"),
                 isPresented: $showDeleteConfirm,
                 titleVisibility: .visible
             ) {
-                Button("削除する", role: .destructive) {
+                Button(OHText("削除する", "刪除"), role: .destructive) {
                     if let existingPlan {
                         model.deletePlanEvent(id: existingPlan.id)
                     }
@@ -388,17 +390,17 @@ struct PlanEventEditorSheet: View {
                 Image(systemName: kind.symbolName)
                     .font(.system(size: 12, weight: .bold))
                     .foregroundStyle(tint)
-                Text(kind == .todo ? "やりたいこと" : "持ち物")
+                Text(kind == .todo ? OHText("やりたいこと", "想做的事") : OHText("持ち物", "攜帶物品"))
                     .font(FoamFont.bold(13, relativeTo: .caption))
                     .foregroundStyle(FoamTheme.ink)
                 Spacer()
-                Text("\(matchingIndices.count)件")
+                Text(OHText("\(matchingIndices.count)件", "\(matchingIndices.count) 項"))
                     .font(FoamFont.bold(11, relativeTo: .caption2))
                     .foregroundStyle(FoamTheme.ink.opacity(0.52))
             }
 
             if matchingIndices.isEmpty {
-                Text("なし")
+                Text(OHText("なし", "無"))
                     .font(FoamFont.regular(12.5, relativeTo: .caption))
                     .foregroundStyle(FoamTheme.ink.opacity(0.45))
             } else {
@@ -427,7 +429,7 @@ struct PlanEventEditorSheet: View {
                                 .foregroundStyle(FoamTheme.ink.opacity(0.32))
                         }
                         .buttonStyle(.plain)
-                        .accessibilityLabel("削除")
+                        .accessibilityLabel(OHText("削除", "刪除"))
                     }
                     .padding(.vertical, 2)
                 }
@@ -476,14 +478,65 @@ struct PlanEventEditorSheet: View {
         let startKey = EncounterCalendarAggregator.dayKey(for: startDate, calendar: cal)
         let resolvedEnd = isMultiDay ? max(startDate, endDate) : startDate
         let endKey = EncounterCalendarAggregator.dayKey(for: resolvedEnd, calendar: cal)
+
+        let finalTitle: String
+        let finalStartKey: String
+        let finalEndKey: String
+        let finalIcon: PairPlanIcon
+        let finalMemo: String?
+        let finalChecklist: [PairPlanChecklistItem]
+
+        if let original = existingPlan, let latest = model.planEvent(id: original.id) {
+            let trimmedMemo = memo.trimmingCharacters(in: .whitespacesAndNewlines)
+            let origMemo = (original.memo ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            let datesChanged = startKey != original.startDayKey || endKey != original.endDayKey
+
+            finalTitle = trimmedTitle != original.title ? trimmedTitle : latest.title
+            finalStartKey = datesChanged ? startKey : latest.startDayKey
+            finalEndKey = datesChanged ? endKey : latest.endDayKey
+            finalIcon = icon != original.icon ? icon : latest.icon
+            finalMemo = trimmedMemo != origMemo ? memo : latest.memo
+
+            let origByID = Dictionary(uniqueKeysWithValues: original.checklist.map { ($0.id, $0) })
+            let draftByID = Dictionary(uniqueKeysWithValues: checklist.map { ($0.id, $0) })
+            var mergedChecklist: [PairPlanChecklistItem] = []
+            var emittedIDs = Set<UUID>()
+            for remoteItem in latest.checklist {
+                if let origItem = origByID[remoteItem.id] {
+                    if let draftItem = draftByID[remoteItem.id] {
+                        let chosen = draftItem.hasSameContent(as: origItem) ? remoteItem : draftItem
+                        mergedChecklist.append(chosen)
+                        emittedIDs.insert(chosen.id)
+                    }
+                    // Otherwise the user explicitly deleted this item from the editor.
+                } else {
+                    // Added remotely while the editor sheet was open — preserve it.
+                    mergedChecklist.append(remoteItem)
+                    emittedIDs.insert(remoteItem.id)
+                }
+            }
+            for draftItem in checklist where !emittedIDs.contains(draftItem.id) && origByID[draftItem.id] == nil {
+                mergedChecklist.append(draftItem)
+                emittedIDs.insert(draftItem.id)
+            }
+            finalChecklist = mergedChecklist
+        } else {
+            finalTitle = trimmedTitle
+            finalStartKey = startKey
+            finalEndKey = endKey
+            finalIcon = icon
+            finalMemo = memo
+            finalChecklist = checklist
+        }
+
         if let saved = model.savePlanEvent(
             existingID: existingPlan?.id,
-            title: trimmedTitle,
-            startDayKey: startKey,
-            endDayKey: endKey,
-            icon: icon,
-            memo: memo,
-            checklist: checklist
+            title: finalTitle,
+            startDayKey: finalStartKey,
+            endDayKey: finalEndKey,
+            icon: finalIcon,
+            memo: finalMemo,
+            checklist: finalChecklist
         ) {
             onSaved?(saved)
         }

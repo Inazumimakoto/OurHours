@@ -79,6 +79,11 @@ private extension BubbleColorTheme {
         case .crimsonDawn: Color(red: 0.78, green: 0.18, blue: 0.26)
         case .easterPastel: Color(red: 0.64, green: 0.44, blue: 0.72)
         case .milkyWay: Color(red: 0.22, green: 0.30, blue: 0.70)
+        case .passportBlue: Color(red: 0.16, green: 0.44, blue: 0.80)
+        case .dreamyAurora: Color(red: 0.58, green: 0.44, blue: 0.82)
+        case .roseQuartz: Color(red: 0.80, green: 0.38, blue: 0.54)
+        case .midnightGalaxy: Color(red: 0.26, green: 0.24, blue: 0.64)
+        case .pearlIridescent: Color(red: 0.62, green: 0.56, blue: 0.82)
         }
     }
 }
@@ -127,7 +132,7 @@ enum SpecialDayBadgeResolver {
                     id: id,
                     symbolName: symbolName,
                     tint: anniversaryStyle.tintColor,
-                    title: years == 0 ? "付き合った日" : "記念日（\(years)周年）"
+                    title: years == 0 ? OHText("付き合った日", "交往紀念日") : OHText("記念日（\(years)周年）", "交往 \(years) 週年")
                 )
             case .myBirthday:
                 guard let symbolName = myBirthdayStyle.symbolName else { return nil }
@@ -135,17 +140,17 @@ enum SpecialDayBadgeResolver {
                     id: id,
                     symbolName: symbolName,
                     tint: myBirthdayStyle.tintColor(for: localBubbleColor),
-                    title: "自分の誕生日"
+                    title: OHText("自分の誕生日", "我的生日")
                 )
             case .partnerBirthday:
                 guard let symbolName = partnerBirthdayStyle.symbolName else { return nil }
-                let name = partnerDisplayName.isEmpty || partnerDisplayName == "パートナー"
-                    ? "相手" : partnerDisplayName
+                let name = partnerDisplayName.isEmpty || partnerDisplayName == OHText("パートナー", "另一半")
+                    ? OHText("相手", "另一半") : partnerDisplayName
                 return ResolvedSpecialDayBadge(
                     id: id,
                     symbolName: symbolName,
                     tint: partnerBirthdayStyle.tintColor(for: partnerBubbleColor),
-                    title: "\(name)の誕生日"
+                    title: OHText("\(name)の誕生日", "\(name)的生日")
                 )
             case .seasonal(let kind):
                 return ResolvedSpecialDayBadge(

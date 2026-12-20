@@ -1,4 +1,5 @@
 import Foundation
+import OurHoursWidgetShared
 
 public enum PairPlanIcon: String, Codable, Sendable, Equatable, Hashable, CaseIterable, Identifiable {
     case trip
@@ -15,13 +16,13 @@ public enum PairPlanIcon: String, Codable, Sendable, Equatable, Hashable, CaseIt
     public var displayName: String {
         switch self {
         case .trip: "旅行"
-        case .date: "デート"
-        case .gourmet: "グルメ"
-        case .outing: "おでかけ"
-        case .event: "イベント"
-        case .stay: "お泊まり"
-        case .anniversary: "記念日"
-        case .photo: "思い出"
+        case .date: coreText("デート", "約會")
+        case .gourmet: coreText("グルメ", "美食")
+        case .outing: coreText("おでかけ", "出遊")
+        case .event: coreText("イベント", "活動")
+        case .stay: coreText("お泊まり", "過夜")
+        case .anniversary: coreText("記念日", "紀念日")
+        case .photo: coreText("思い出", "回憶")
         }
     }
 
@@ -47,8 +48,8 @@ public enum PairPlanChecklistKind: String, Codable, Sendable, Equatable, Hashabl
 
     public var displayName: String {
         switch self {
-        case .todo: "やりたいこと"
-        case .packing: "持ち物"
+        case .todo: coreText("やりたいこと", "想做的事")
+        case .packing: coreText("持ち物", "攜帶物品")
         }
     }
 
@@ -65,19 +66,32 @@ public struct PairPlanChecklistItem: Codable, Sendable, Equatable, Hashable, Ide
     public var title: String
     public var isDone: Bool
     public var kind: PairPlanChecklistKind
+    public var createdAt: Date?
+    public var updatedAt: Date?
 
     private enum CodingKeys: String, CodingKey {
         case id
         case title
         case isDone
         case kind
+        case createdAt
+        case updatedAt
     }
 
-    public init(id: UUID = UUID(), title: String, isDone: Bool = false, kind: PairPlanChecklistKind = .todo) {
+    public init(
+        id: UUID = UUID(),
+        title: String,
+        isDone: Bool = false,
+        kind: PairPlanChecklistKind = .todo,
+        createdAt: Date? = nil,
+        updatedAt: Date? = nil
+    ) {
         self.id = id
         self.title = title
         self.isDone = isDone
         self.kind = kind
+        self.createdAt = createdAt
+        self.updatedAt = updatedAt
     }
 
     public init(from decoder: Decoder) throws {
@@ -87,6 +101,15 @@ public struct PairPlanChecklistItem: Codable, Sendable, Equatable, Hashable, Ide
         isDone = try container.decode(Bool.self, forKey: .isDone)
         kind = try container.decodeIfPresent(String.self, forKey: .kind)
             .flatMap(PairPlanChecklistKind.init(rawValue:)) ?? .todo
+        createdAt = try container.decodeIfPresent(Date.self, forKey: .createdAt)
+        updatedAt = try container.decodeIfPresent(Date.self, forKey: .updatedAt)
+    }
+
+    public func hasSameContent(as other: Self) -> Bool {
+        id == other.id
+            && title == other.title
+            && isDone == other.isDone
+            && kind == other.kind
     }
 }
 
@@ -105,6 +128,8 @@ public struct PairPlanEvent: Codable, Sendable, Equatable, Identifiable {
     public let icon: PairPlanIcon
     public let memo: String?
     public let checklist: [PairPlanChecklistItem]
+    public let deletedChecklistItemIDs: [UUID: Date]
+    public let detailsUpdatedAt: Date?
     public let authorRole: PeerRole?
     public let createdAt: Date
     public let updatedAt: Date
@@ -118,6 +143,8 @@ public struct PairPlanEvent: Codable, Sendable, Equatable, Identifiable {
         case icon
         case memo
         case checklist
+        case deletedChecklistItemIDs
+        case detailsUpdatedAt
         case authorRole
         case createdAt
         case updatedAt
@@ -132,6 +159,8 @@ public struct PairPlanEvent: Codable, Sendable, Equatable, Identifiable {
         icon: PairPlanIcon = .trip,
         memo: String? = nil,
         checklist: [PairPlanChecklistItem] = [],
+        deletedChecklistItemIDs: [UUID: Date] = [:],
+        detailsUpdatedAt: Date? = nil,
         authorRole: PeerRole? = nil,
         createdAt: Date = Date(),
         updatedAt: Date = Date()
@@ -145,6 +174,8 @@ public struct PairPlanEvent: Codable, Sendable, Equatable, Identifiable {
         self.icon = icon
         self.memo = memo
         self.checklist = checklist
+        self.deletedChecklistItemIDs = deletedChecklistItemIDs
+        self.detailsUpdatedAt = detailsUpdatedAt
         self.authorRole = authorRole
         self.createdAt = createdAt
         self.updatedAt = updatedAt
@@ -163,9 +194,15 @@ public struct PairPlanEvent: Codable, Sendable, Equatable, Identifiable {
             .flatMap(PairPlanIcon.init(rawValue:)) ?? .trip
         memo = try container.decodeIfPresent(String.self, forKey: .memo)
         checklist = try container.decodeIfPresent([PairPlanChecklistItem].self, forKey: .checklist) ?? []
+        deletedChecklistItemIDs = try container.decodeIfPresent([UUID: Date].self, forKey: .deletedChecklistItemIDs) ?? [:]
+        detailsUpdatedAt = try container.decodeIfPresent(Date.self, forKey: .detailsUpdatedAt)
         authorRole = try container.decodeIfPresent(PeerRole.self, forKey: .authorRole)
         createdAt = try container.decode(Date.self, forKey: .createdAt)
         updatedAt = try container.decode(Date.self, forKey: .updatedAt)
+    }
+
+    public var effectiveDetailsUpdatedAt: Date {
+        detailsUpdatedAt ?? updatedAt
     }
 
     public var isSingleDay: Bool {
@@ -298,9 +335,9 @@ public enum PairPlanAlbumResolver {
         photos
             .filter { photo in
                 guard pairID == nil || photo.pairID == nil || photo.pairID == pairID else { return false }
-                if photo.planID == plan.id { return true }
-                if photo.planID == nil {
-                    return plan.contains(dayKey: photo.dayKey) && !photo.excludedPlanIDs.contains(plan.id)
+                if photo.linkedPlanIDs.contains(plan.id) || photo.effectiveLegacyPlanID == plan.id { return true }
+                if photo.planID == nil && photo.removedLinkedPlans[plan.id] == nil {
+                    return photo.visibleDayKeys.contains(where: plan.contains(dayKey:)) && !photo.excludedPlanIDs.contains(plan.id)
                 }
                 return false
             }
@@ -332,11 +369,14 @@ public enum PairPlanAlbumResolver {
         for photo: DayPhotoAttachment,
         among plans: [PairPlanEvent]
     ) -> PairPlanEvent? {
-        if let explicitID = photo.planID {
-            return plans.first { $0.id == explicitID }
+        if let explicitID = photo.effectiveLegacyPlanID,
+           let plan = plans.first(where: { $0.id == explicitID }) {
+            return plan
         }
+        if let linked = plans.filter({ photo.linkedPlanIDs.contains($0.id) }).min(by: { $0.id.uuidString < $1.id.uuidString }) { return linked }
+        guard photo.planID == nil else { return nil }
         return plans
-            .filter { $0.contains(dayKey: photo.dayKey) && !photo.excludedPlanIDs.contains($0.id) }
+            .filter { plan in photo.visibleDayKeys.contains(where: plan.contains(dayKey:)) && !photo.excludedPlanIDs.contains(plan.id) && photo.removedLinkedPlans[plan.id] == nil }
             .min { lhs, rhs in
                 if lhs.spanDayCount != rhs.spanDayCount {
                     return lhs.spanDayCount < rhs.spanDayCount

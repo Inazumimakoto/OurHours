@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="184.32" height="184.32" viewBox="0 0 184.32 184.32">
+  <defs>
+    <linearGradient id="drBody" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFE0EE"/>
+      <stop offset="55%" stop-color="#FFB9D8"/>
+      <stop offset="100%" stop-color="#F692BE"/>
+    </linearGradient>
+    <linearGradient id="drRib" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FF78AD"/>
+      <stop offset="100%" stop-color="#E34B88"/>
+    </linearGradient>
+  </defs>
+  <g transform="translate(28.16, 28.16)">
+    <path d="M 27 101 C 18 104, 17 114, 24 117 C 30 119, 34 114, 35 109 Z" fill="#FFE6F2" stroke="#B85482" stroke-width="1.9" stroke-linejoin="round"/>
+    <path d="M 101 101 C 110 104, 111 114, 104 117 C 98 119, 94 114, 93 109 Z" fill="#FFE6F2" stroke="#B85482" stroke-width="1.9" stroke-linejoin="round"/>
+    <path d="M 28 100 C 42 110, 86 110, 100 100 C 106 112, 107 123, 100 128 C 94 132, 87 128, 82 131 C 76 135, 69 131, 64 133 C 59 131, 52 135, 46 131 C 41 128, 34 132, 28 128 C 21 123, 22 112, 28 100 Z" fill="url(#drBody)" stroke="#B85482" stroke-width="2.0" stroke-linejoin="round"/>
+    <path d="M 29 124 C 34 128, 41 125, 46 128 C 52 131, 59 128, 64 130 C 69 128, 76 131, 82 128 C 87 125, 94 128, 99 124" fill="none" stroke="#FFFFFF" stroke-opacity="0.88" stroke-width="2.2" stroke-linecap="round"/>
+    <path d="M 27 99 C 34 109, 44 115, 53 114 C 58 113, 62 111, 64 109 C 66 111, 70 113, 75 114 C 84 115, 94 109, 101 99 C 87 108, 41 108, 27 99 Z" fill="#FFFFFF" stroke="#C46B96" stroke-width="1.8" stroke-linejoin="round"/>
+    <path d="M 61 112 C 55 107, 49 111, 52 116 C 55 119, 60 117, 63 115 Z" fill="url(#drRib)" stroke="#AD3065" stroke-width="1.5" stroke-linejoin="round"/>
+    <path d="M 67 112 C 73 107, 79 111, 76 116 C 73 119, 68 117, 65 115 Z" fill="url(#drRib)" stroke="#AD3065" stroke-width="1.5" stroke-linejoin="round"/>
+    <circle cx="64" cy="113.5" r="3.0" fill="#FFA8CC" stroke="#AD3065" stroke-width="1.5"/>
+  </g>
+</svg>

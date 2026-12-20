@@ -17,11 +17,11 @@ struct OnboardingView: View {
 
         var title: String {
             switch self {
-            case .welcome: "ようこそ、OurHoursへ"
-            case .profile: "あなたのシャボン玉"
-            case .recording: "アプリは終了しないでね"
-            case .permissions: "権限のお願い"
-            case .pairing: "ペアをつなぐ"
+            case .welcome: OHText("ようこそ、OurHoursへ", "歡迎使用 OurHours")
+            case .profile: OHText("あなたのシャボン玉", "你的泡泡")
+            case .recording: OHText("アプリは終了しないでね", "請讓 App 在背景執行")
+            case .permissions: OHText("権限のお願い", "取用權限")
+            case .pairing: OHText("ペアをつなぐ", "和另一半配對")
             }
         }
     }
@@ -38,7 +38,7 @@ struct OnboardingView: View {
                 PairingFlow(stage: $pairingStage, onSkip: finish, onFinish: finish)
             } else {
                 explanation
-                Button(step == .welcome ? "はじめる" : "次へ") { go(to: step.rawValue + 1) }
+                Button(step == .welcome ? OHText("はじめる", "開始使用") : OHText("次へ", "下一步")) { go(to: step.rawValue + 1) }
                     .buttonStyle(FoamPrimaryActionStyle())
                     .frame(maxWidth: 460)
                     .padding(.horizontal, 18)
@@ -72,11 +72,11 @@ struct OnboardingView: View {
             }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("ステップ \(step.rawValue + 1) / \(Step.allCases.count)")
+        .accessibilityLabel(OHText("ステップ \(step.rawValue + 1) / \(Step.allCases.count)", "步驟 \(step.rawValue + 1) / \(Step.allCases.count)"))
         .frame(maxWidth: .infinity, minHeight: 44)
         .overlay(alignment: .leading) {
             if step != .welcome && (step != .pairing || pairingStage == .choices) {
-                FoamRoundIconButton(accessibilityLabel: "前のステップに戻る", action: { go(to: step.rawValue - 1) }) {
+                FoamRoundIconButton(accessibilityLabel: OHText("前のステップに戻る", "回到上一步"), action: { go(to: step.rawValue - 1) }) {
                     Image(systemName: "chevron.left")
                         .font(.system(size: 15, weight: .bold))
                 }
@@ -84,7 +84,7 @@ struct OnboardingView: View {
         }
         .overlay(alignment: .trailing) {
             Button(action: finish) {
-                Text("スキップ")
+                Text(OHText("スキップ", "略過"))
                     .font(FoamFont.bold(14, relativeTo: .subheadline))
                     .foregroundStyle(FoamTheme.ink.opacity(0.76))
                     .padding(.horizontal, 8)
@@ -92,7 +92,7 @@ struct OnboardingView: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("オンボードをスキップ")
+            .accessibilityLabel(OHText("オンボードをスキップ", "略過新手引導"))
         }
     }
 
@@ -145,9 +145,9 @@ struct OnboardingView: View {
             .padding(.bottom, 2)
 
             VStack(alignment: .leading, spacing: 10) {
-                Text("ふたりで一緒にいた時間を自動で残すアプリだよ！")
+                Text(OHText("ふたりで一緒にいた時間を自動で残すアプリだよ！", "自動記錄你們一起度過的時光！"))
                     .font(FoamFont.bold(17, relativeTo: .headline))
-                Text("自動で記録するために Bluetooth と位置情報（常に）が必要なんだ。位置情報は Bluetooth の届かない時間を補うだけで、現在地が地図に出たり誰かに見られたりしないから安心してね。")
+                Text(OHText("自動で記録するために Bluetooth と位置情報（常に）が必要なんだ。位置情報は Bluetooth の届かない時間を補うだけで、現在地が地図に出たり誰かに見られたりしないから安心してね。", "自動記錄會用到藍牙。若允許「永遠」取用位置，就能在藍牙收不到訊號時補足紀錄。你的位置不會顯示在地圖上，也不會讓別人看到。"))
                     .font(FoamFont.regular(15, relativeTo: .subheadline))
             }
             .fixedSize(horizontal: false, vertical: true)
@@ -173,8 +173,8 @@ struct OnboardingView: View {
 
             FoamSoftCard {
                 OptionalProfileDateRow(
-                    title: "自分の誕生日",
-                    unsetTitle: "自分の誕生日を設定する（任意）",
+                    title: OHText("自分の誕生日", "我的生日"),
+                    unsetTitle: OHText("自分の誕生日を設定する（任意）", "設定我的生日（選填）"),
                     showsClearButton: false,
                     showsTodayButton: false,
                     date: Binding(get: { model.localBirthday }, set: { model.setLocalBirthday($0) })
@@ -187,7 +187,7 @@ struct OnboardingView: View {
         VStack(spacing: 16) {
             TaskKillAnimationView()
             FoamSoftCard {
-                Text("上にスワイプして終了すると、自動記録が止まってしまいます。")
+                Text(OHText("上にスワイプして終了すると、自動記録が止まってしまいます。", "如果向上滑動強制關閉 App，自動記錄就會停止。"))
                     .font(FoamFont.regular(15, relativeTo: .subheadline))
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -216,18 +216,18 @@ private struct OnboardingPermissionCards: View {
         VStack(spacing: 12) {
             FoamSoftCard {
                 VStack(alignment: .leading, spacing: 10) {
-                    Label("Bluetooth", systemImage: "dot.radiowaves.left.and.right")
+                    Label(OHText("Bluetooth", "藍牙"), systemImage: "dot.radiowaves.left.and.right")
                         .font(FoamFont.bold(17, relativeTo: .headline))
 
                     if model.bluetoothAuthorization == .allowedAlways {
-                        allowedBadge("許可済み")
+                        allowedBadge(OHText("許可済み", "已允許"))
                     } else if model.bluetoothAuthorization == .denied || model.bluetoothAuthorization == .restricted
                                 || model.snapshot.centralState == "unauthorized" || model.snapshot.peripheralState == "unauthorized" {
-                        Text("設定から許可してください")
+                        Text(OHText("設定から許可してください", "請前往「設定」允許取用"))
                             .font(FoamFont.regular(14, relativeTo: .footnote))
                         settingsButton
                     } else {
-                        Button("Bluetooth をオンにする", action: model.requestBluetoothPermission)
+                        Button(OHText("Bluetooth をオンにする", "允許使用藍牙"), action: model.requestBluetoothPermission)
                             .buttonStyle(FoamCardActionStyle())
                     }
                 }
@@ -236,14 +236,14 @@ private struct OnboardingPermissionCards: View {
 
             FoamSoftCard {
                 VStack(alignment: .leading, spacing: 8) {
-                    Label("位置情報（任意）", systemImage: "location")
+                    Label(OHText("位置情報（任意）", "位置資訊（選用）"), systemImage: "location")
                         .font(FoamFont.bold(17, relativeTo: .headline))
-                    Text("精度を上げる（Bluetooth だけでも使えます）")
+                    Text(OHText("精度を上げる（Bluetooth だけでも使えます）", "提高準確度（只開啟藍牙也能使用）"))
                         .font(FoamFont.regular(14, relativeTo: .footnote))
 
                     let monitor = model.locationMonitor
                     if !(monitor.authorizationStatus == .authorizedAlways && monitor.isEnabled && !monitor.isReducedAccuracyWarning) {
-                        Text("「Appの使用中は許可」のあと「常に許可」を選んでね（「1度だけ許可」だと「常に」にできません）")
+                        Text(OHText("下の「常に」を選んでください（「Appの使用中は許可」のあと「常に許可」へ変更できます。「1度だけ許可」だと「常に」にできません）", "請在下方選擇「永遠」。若先選「使用 App 期間允許」，之後可改為「永遠」。若選「允許一次」，就無法直接改為「永遠」。"))
                             .font(FoamFont.regular(13, relativeTo: .caption))
                             .foregroundStyle(FoamTheme.ink.opacity(0.76))
                             .fixedSize(horizontal: false, vertical: true)
@@ -252,21 +252,21 @@ private struct OnboardingPermissionCards: View {
                     switch monitor.authorizationStatus {
                     case .authorizedAlways where monitor.isEnabled:
                         if monitor.isReducedAccuracyWarning {
-                            Text("「正確な位置情報」をオンにすると精度が上がります")
+                            Text(OHText("「正確な位置情報」をオンにすると精度が上がります", "開啟「準確位置」可提高準確度"))
                                 .font(FoamFont.regular(14, relativeTo: .footnote))
                             settingsButton
                         } else {
-                            allowedBadge("許可済み（常に）")
+                            allowedBadge(OHText("許可済み（常に）", "已允許（永遠）"))
                         }
                     case .authorizedWhenInUse where monitor.isEnabled:
-                        Button("「常に」を許可する", action: monitor.enableAndRequestAuthorization)
+                        Button(OHText("「常に」を許可する", "永遠允許取用位置"), action: monitor.enableAndRequestAuthorization)
                             .buttonStyle(FoamCardActionStyle())
-                        Text("ポップアップが出ない場合は「設定を開く」から「常に」に変更してね")
+                        Text(OHText("ポップアップが出ない場合は「設定を開く」から「常に」に変更してね", "若未出現提示，請點「開啟設定」，將位置權限改為「永遠」"))
                             .font(FoamFont.regular(12.5, relativeTo: .caption))
                             .foregroundStyle(FoamTheme.ink.opacity(0.72))
                             .fixedSize(horizontal: false, vertical: true)
                         Button(action: openSettings) {
-                            Text("設定を開く").underline()
+                            Text(OHText("設定を開く", "開啟設定")).underline()
                         }
                         .font(FoamFont.medium(14, relativeTo: .footnote))
                         .buttonStyle(.plain)
@@ -274,7 +274,7 @@ private struct OnboardingPermissionCards: View {
                     case .denied, .restricted:
                         settingsButton
                     default:
-                        Button("位置情報を許可する", action: monitor.enableAndRequestAuthorization)
+                        Button(OHText("位置情報を許可する", "允許取用位置"), action: monitor.enableAndRequestAuthorization)
                             .buttonStyle(FoamCardActionStyle())
                     }
                 }
@@ -293,7 +293,7 @@ private struct OnboardingPermissionCards: View {
     }
 
     private var settingsButton: some View {
-        Button("設定を開く", action: openSettings)
+        Button(OHText("設定を開く", "開啟設定"), action: openSettings)
             .buttonStyle(FoamCardActionStyle())
     }
 

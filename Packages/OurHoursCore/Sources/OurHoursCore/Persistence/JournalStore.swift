@@ -28,6 +28,27 @@ public final class JournalStore: Sendable {
     }
 
     @discardableResult
+    public func setSharedCycle(
+        role: PeerRole, pairID: UUID, profile: CycleProfileData?, after remoteTimestamp: Date = .distantPast,
+        consentUpdatedAt: Date? = nil
+    ) throws -> JournalSnapshot {
+        try modify { snapshot in
+            let previous = snapshot.roleCycles[role.shortCode]
+            snapshot.roleCycles[role.shortCode] = SyncedCycleData(
+                pairID: pairID, profile: profile,
+                updatedAt: Self.monotonicNow(after: previous?.updatedAt ?? .distantPast, remoteTimestamp),
+                consentUpdatedAt: consentUpdatedAt == .distantPast ? previous?.decisionDate ?? .distantPast : consentUpdatedAt
+            )
+        }
+    }
+
+    /// Install an observed author version, or evict a display cache without inventing a version.
+    @discardableResult
+    public func replaceCycleSlot(for role: PeerRole, with slot: SyncedCycleData?) throws -> JournalSnapshot {
+        try modify { $0.roleCycles[role.shortCode] = slot }
+    }
+
+    @discardableResult
     public func setRoleProfile(
         role: PeerRole,
         bubbleColor: BubbleColorTheme,
@@ -35,10 +56,24 @@ public final class JournalStore: Sendable {
         avatarAssetID: UUID? = nil,
         expression: BubbleExpression = .classic,
         expressionRotationPool: [BubbleExpression] = [],
-        decorations: BubbleDecorationLoadout = .none
+        decorations: BubbleDecorationLoadout = .none,
+        plusEntitlement: SyncedPlusEntitlement? = nil
     ) throws -> JournalSnapshot {
         try modify { snapshot in
-            let ts = Self.monotonicNow(after: snapshot.roleProfiles[role.shortCode]?.updatedAt ?? .distantPast)
+            let existing = snapshot.roleProfiles[role.shortCode]
+            let ts = Self.monotonicNow(after: existing?.updatedAt ?? .distantPast)
+            let resolvedPlus: SyncedPlusEntitlement?
+            if let plusEntitlement {
+                if let existingPlus = existing?.plusEntitlement,
+                   plusEntitlement.hasSameGrant(as: existingPlus) {
+                    // Preserve original grant timestamp across cosmetic-only profile edits.
+                    resolvedPlus = existingPlus
+                } else {
+                    resolvedPlus = plusEntitlement
+                }
+            } else {
+                resolvedPlus = existing?.plusEntitlement
+            }
             snapshot.roleProfiles[role.shortCode] = SyncedRoleProfile(
                 bubbleColor: bubbleColor,
                 birthday: birthday,
@@ -46,7 +81,34 @@ public final class JournalStore: Sendable {
                 expression: expression,
                 expressionRotationPool: expressionRotationPool,
                 decorations: decorations,
+                plusEntitlement: resolvedPlus,
                 updatedAt: ts
+            )
+        }
+    }
+
+    @discardableResult
+    public func revokeRolePlusEntitlement(role: PeerRole, at now: Date = Date()) throws -> JournalSnapshot {
+        try modify { snapshot in
+            guard let existing = snapshot.roleProfiles[role.shortCode],
+                  existing.plusEntitlement?.isActive != false else { return }
+            let profileTS = Self.monotonicNow(after: existing.updatedAt)
+            let existingGrantTS = existing.plusEntitlement?.updatedAt ?? .distantPast
+            let entitlementTS = max(now, existingGrantTS.addingTimeInterval(0.001))
+            snapshot.roleProfiles[role.shortCode] = SyncedRoleProfile(
+                bubbleColor: existing.bubbleColor,
+                birthday: existing.birthday,
+                avatarAssetID: existing.avatarAssetID,
+                expression: existing.expression,
+                expressionRotationPool: existing.expressionRotationPool,
+                decorations: existing.decorations,
+                plusEntitlement: SyncedPlusEntitlement(
+                    isActive: false,
+                    kind: nil,
+                    expiresAt: nil,
+                    updatedAt: entitlementTS
+                ),
+                updatedAt: profileTS
             )
         }
     }
@@ -205,29 +267,81 @@ public final class JournalStore: Sendable {
 
     @discardableResult
     public func addDayPhoto(_ photo: DayPhotoAttachment) throws -> JournalSnapshot {
+        try addDayPhotos([photo])
+    }
+
+    @discardableResult
+    public func addDayPhotos(_ photos: [DayPhotoAttachment]) throws -> JournalSnapshot {
         try modify { snapshot in
-            let existingIndex = snapshot.dayPhotos.firstIndex(where: { $0.id == photo.id })
-            let existingAt = existingIndex.map { snapshot.dayPhotos[$0].updatedAt } ?? .distantPast
-            let deletedAt = snapshot.deletedDayPhotos[photo.id] ?? .distantPast
-            let ts = Self.monotonicNow(after: photo.updatedAt, existingAt, deletedAt)
-            let normalizedName = Self.normalizedOptionalText(photo.locationName)
-            let stored = DayPhotoAttachment(
-                id: photo.id, pairID: photo.pairID, dayKey: photo.dayKey, authorRole: photo.authorRole,
-                mediaKind: photo.mediaKind, durationSeconds: photo.durationSeconds,
-                thumbnailAssetID: photo.thumbnailAssetID, placeTagID: photo.placeTagID,
-                coordinate: photo.coordinate?.isValid == true ? photo.coordinate : nil,
-                capturedAt: photo.capturedAt, locationName: normalizedName,
-                planID: photo.planID, excludedPlanIDs: photo.excludedPlanIDs,
-                createdAt: existingIndex.map { snapshot.dayPhotos[$0].createdAt } ?? photo.createdAt,
-                updatedAt: ts
-            )
-            if let existingIndex {
-                snapshot.dayPhotos[existingIndex] = stored
-            } else {
-                snapshot.dayPhotos.append(stored)
+            for photo in photos {
+                Self.storeDayPhoto(photo, in: &snapshot)
             }
-            snapshot.deletedDayPhotos[photo.id] = nil
         }
+    }
+
+    public func fillMissingPhotoLocations(_ coordinates: [UUID: GeoCoordinate], name: String) throws -> JournalSnapshot {
+        try modify { snapshot in
+            for index in snapshot.dayPhotos.indices {
+                var photo = snapshot.dayPhotos[index]
+                guard photo.locationName == nil, let expected = coordinates[photo.id], expected == photo.coordinate else { continue }
+                photo.locationName = name
+                Self.storeDayPhoto(photo, in: &snapshot)
+            }
+        }
+    }
+
+    private static func storeDayPhoto(_ photo: DayPhotoAttachment, in snapshot: inout JournalSnapshot) {
+        let existingIndex = snapshot.dayPhotos.firstIndex(where: { $0.id == photo.id })
+        let existing = existingIndex.map { snapshot.dayPhotos[$0] }
+        let existingAt = existing?.updatedAt ?? .distantPast
+        let deletedAt = snapshot.deletedDayPhotos[photo.id] ?? .distantPast
+        let ts = Self.monotonicNow(after: photo.updatedAt, existingAt, deletedAt)
+        let normalizedName = Self.normalizedOptionalText(photo.locationName)
+        let normalizedCoord = photo.coordinate?.isValid == true ? photo.coordinate : nil
+        let normalizedTags = DayPhotoAttachment.normalizedTags(photo.tags)
+        let (tagAddedAt, removedTags) = Self.updatedTagMetadata(
+            existing: existing,
+            nextTags: normalizedTags,
+            timestamp: ts
+        )
+        let locationChanged = existing == nil
+            || existing?.placeTagID != photo.placeTagID
+            || existing?.coordinate != normalizedCoord
+            || existing?.locationName != normalizedName
+        let planChanged = existing == nil
+            || existing?.planID != photo.planID
+            || existing?.excludedPlanIDs != photo.excludedPlanIDs
+        let stored = DayPhotoAttachment(
+            id: photo.id, pairID: photo.pairID, dayKey: photo.dayKey, authorRole: photo.authorRole,
+            mediaKind: photo.mediaKind, durationSeconds: photo.durationSeconds,
+            linkedDayKeys: photo.linkedDayKeys,
+            linkedDayKeyAddedAt: photo.linkedDayKeyAddedAt,
+            removedLinkedDayKeys: photo.removedLinkedDayKeys,
+            linkedPlanIDs: photo.linkedPlanIDs,
+            linkedPlanAddedAt: photo.linkedPlanAddedAt,
+            removedLinkedPlans: photo.removedLinkedPlans,
+            linkedPlaceTagIDs: photo.linkedPlaceTagIDs,
+            linkedPlaceTagAddedAt: photo.linkedPlaceTagAddedAt,
+            removedLinkedPlaceTags: photo.removedLinkedPlaceTags,
+            contentFingerprint: photo.contentFingerprint ?? existing?.contentFingerprint,
+            thumbnailAssetID: photo.thumbnailAssetID, placeTagID: photo.placeTagID,
+            coordinate: normalizedCoord,
+            capturedAt: photo.capturedAt, locationName: normalizedName,
+            planID: photo.planID, excludedPlanIDs: photo.excludedPlanIDs,
+            tags: normalizedTags,
+            locationUpdatedAt: locationChanged ? ts : existing?.effectiveLocationUpdatedAt,
+            planUpdatedAt: planChanged ? ts : existing?.effectivePlanUpdatedAt,
+            tagAddedAt: tagAddedAt,
+            removedTags: removedTags,
+            createdAt: existing?.createdAt ?? photo.createdAt,
+            updatedAt: ts
+        )
+        if let existingIndex {
+            snapshot.dayPhotos[existingIndex] = stored
+        } else {
+            snapshot.dayPhotos.append(stored)
+        }
+        snapshot.deletedDayPhotos[photo.id] = nil
     }
 
     @discardableResult
@@ -242,17 +356,47 @@ public final class JournalStore: Sendable {
                 throw JournalStoreError.recordNotFound
             }
             let existing = snapshot.dayPhotos[index]
-            let ts = Self.monotonicNow(after: existing.updatedAt, snapshot.deletedDayPhotos[id] ?? .distantPast)
+            let ts = Self.monotonicNow(
+                after: existing.updatedAt,
+                existing.effectiveLocationUpdatedAt,
+                snapshot.deletedDayPhotos[id] ?? .distantPast
+            )
             snapshot.dayPhotos[index] = DayPhotoAttachment(
                 id: existing.id, pairID: existing.pairID, dayKey: existing.dayKey, authorRole: existing.authorRole,
                 mediaKind: existing.mediaKind, durationSeconds: existing.durationSeconds,
+                linkedDayKeys: existing.linkedDayKeys,
+                linkedDayKeyAddedAt: existing.linkedDayKeyAddedAt,
+                removedLinkedDayKeys: existing.removedLinkedDayKeys,
+                linkedPlanIDs: existing.linkedPlanIDs,
+                linkedPlanAddedAt: existing.linkedPlanAddedAt,
+                removedLinkedPlans: existing.removedLinkedPlans,
+                linkedPlaceTagIDs: existing.linkedPlaceTagIDs,
+                linkedPlaceTagAddedAt: existing.linkedPlaceTagAddedAt,
+                removedLinkedPlaceTags: existing.removedLinkedPlaceTags,
+                contentFingerprint: existing.contentFingerprint,
                 thumbnailAssetID: existing.thumbnailAssetID, placeTagID: placeTagID,
                 coordinate: coordinate?.isValid == true ? coordinate : nil,
                 capturedAt: existing.capturedAt, locationName: Self.normalizedOptionalText(locationName),
                 planID: existing.planID, excludedPlanIDs: existing.excludedPlanIDs,
+                tags: existing.tags,
+                locationUpdatedAt: ts,
+                planUpdatedAt: existing.effectivePlanUpdatedAt,
+                tagAddedAt: existing.tagAddedAt,
+                removedTags: existing.removedTags,
                 createdAt: existing.createdAt, updatedAt: ts
             )
             snapshot.deletedDayPhotos[id] = nil
+        }
+    }
+
+    @discardableResult
+    public func setDayPhotoPlanLinked(id: UUID, planID: UUID, linked: Bool) throws -> JournalSnapshot {
+        try modify { snapshot in
+            guard var photo = snapshot.dayPhotos.first(where: { $0.id == id }) else {
+                throw JournalStoreError.recordNotFound
+            }
+            photo.setPlanLinked(planID, linked: linked)
+            Self.storeDayPhoto(photo, in: &snapshot)
         }
     }
 
@@ -267,15 +411,82 @@ public final class JournalStore: Sendable {
                 throw JournalStoreError.recordNotFound
             }
             let existing = snapshot.dayPhotos[index]
-            let ts = Self.monotonicNow(after: existing.updatedAt, snapshot.deletedDayPhotos[id] ?? .distantPast)
+            let ts = Self.monotonicNow(
+                after: existing.updatedAt,
+                existing.effectivePlanUpdatedAt,
+                snapshot.deletedDayPhotos[id] ?? .distantPast
+            )
             snapshot.dayPhotos[index] = DayPhotoAttachment(
                 id: existing.id, pairID: existing.pairID, dayKey: existing.dayKey, authorRole: existing.authorRole,
                 mediaKind: existing.mediaKind, durationSeconds: existing.durationSeconds,
+                linkedDayKeys: existing.linkedDayKeys,
+                linkedDayKeyAddedAt: existing.linkedDayKeyAddedAt,
+                removedLinkedDayKeys: existing.removedLinkedDayKeys,
+                linkedPlanIDs: existing.linkedPlanIDs,
+                linkedPlanAddedAt: existing.linkedPlanAddedAt,
+                removedLinkedPlans: existing.removedLinkedPlans,
+                linkedPlaceTagIDs: existing.linkedPlaceTagIDs,
+                linkedPlaceTagAddedAt: existing.linkedPlaceTagAddedAt,
+                removedLinkedPlaceTags: existing.removedLinkedPlaceTags,
+                contentFingerprint: existing.contentFingerprint,
                 thumbnailAssetID: existing.thumbnailAssetID, placeTagID: existing.placeTagID,
                 coordinate: existing.coordinate, capturedAt: existing.capturedAt,
                 locationName: existing.locationName,
                 planID: planID,
                 excludedPlanIDs: excludedPlanIDs,
+                tags: existing.tags,
+                locationUpdatedAt: existing.effectiveLocationUpdatedAt,
+                planUpdatedAt: ts,
+                tagAddedAt: existing.tagAddedAt,
+                removedTags: existing.removedTags,
+                createdAt: existing.createdAt, updatedAt: ts
+            )
+            snapshot.deletedDayPhotos[id] = nil
+        }
+    }
+
+    @discardableResult
+    public func updateDayPhotoTags(
+        id: UUID,
+        tags: [String]
+    ) throws -> JournalSnapshot {
+        try modify { snapshot in
+            guard let index = snapshot.dayPhotos.firstIndex(where: { $0.id == id }) else {
+                throw JournalStoreError.recordNotFound
+            }
+            let existing = snapshot.dayPhotos[index]
+            let normalizedTags = DayPhotoAttachment.normalizedTags(tags)
+            let floorDates = [existing.updatedAt, snapshot.deletedDayPhotos[id] ?? .distantPast]
+                + Array(existing.tagAddedAt.values)
+                + Array(existing.removedTags.values)
+            let ts = Self.monotonicNow(after: floorDates)
+            let (tagAddedAt, removedTags) = Self.updatedTagMetadata(
+                existing: existing,
+                nextTags: normalizedTags,
+                timestamp: ts
+            )
+            snapshot.dayPhotos[index] = DayPhotoAttachment(
+                id: existing.id, pairID: existing.pairID, dayKey: existing.dayKey, authorRole: existing.authorRole,
+                mediaKind: existing.mediaKind, durationSeconds: existing.durationSeconds,
+                linkedDayKeys: existing.linkedDayKeys,
+                linkedDayKeyAddedAt: existing.linkedDayKeyAddedAt,
+                removedLinkedDayKeys: existing.removedLinkedDayKeys,
+                linkedPlanIDs: existing.linkedPlanIDs,
+                linkedPlanAddedAt: existing.linkedPlanAddedAt,
+                removedLinkedPlans: existing.removedLinkedPlans,
+                linkedPlaceTagIDs: existing.linkedPlaceTagIDs,
+                linkedPlaceTagAddedAt: existing.linkedPlaceTagAddedAt,
+                removedLinkedPlaceTags: existing.removedLinkedPlaceTags,
+                contentFingerprint: existing.contentFingerprint,
+                thumbnailAssetID: existing.thumbnailAssetID, placeTagID: existing.placeTagID,
+                coordinate: existing.coordinate, capturedAt: existing.capturedAt,
+                locationName: existing.locationName,
+                planID: existing.planID, excludedPlanIDs: existing.excludedPlanIDs,
+                tags: normalizedTags,
+                locationUpdatedAt: existing.effectiveLocationUpdatedAt,
+                planUpdatedAt: existing.effectivePlanUpdatedAt,
+                tagAddedAt: tagAddedAt,
+                removedTags: removedTags,
                 createdAt: existing.createdAt, updatedAt: ts
             )
             snapshot.deletedDayPhotos[id] = nil
@@ -292,6 +503,38 @@ public final class JournalStore: Sendable {
             snapshot.deletedDayPhotos[id] = Self.monotonicNow(
                 after: existing.updatedAt, snapshot.deletedDayPhotos[id] ?? .distantPast
             )
+            for idx in snapshot.wishItems.indices {
+                let wish = snapshot.wishItems[idx]
+                guard wish.linkedPhotoIDs.contains(id) else { continue }
+                let floorDates = [
+                    wish.updatedAt,
+                    snapshot.deletedWishItems[wish.id] ?? .distantPast,
+                    wish.linkedPhotoAddedAt[id] ?? .distantPast,
+                    wish.removedLinkedPhotoIDs[id] ?? .distantPast
+                ]
+                let ts = Self.monotonicNow(after: floorDates)
+                var nextAdded = wish.linkedPhotoAddedAt
+                nextAdded[id] = nil
+                var nextRemoved = wish.removedLinkedPhotoIDs
+                nextRemoved[id] = ts
+                snapshot.wishItems[idx] = PairWishItem(
+                    id: wish.id,
+                    pairID: wish.pairID,
+                    title: wish.title,
+                    category: wish.category,
+                    isCompleted: wish.isCompleted,
+                    completedDayKey: wish.completedDayKey,
+                    linkedPhotoIDs: wish.linkedPhotoIDs.filter { $0 != id },
+                    linkedPhotoAddedAt: nextAdded,
+                    removedLinkedPhotoIDs: nextRemoved,
+                    note: wish.note,
+                    detailsUpdatedAt: wish.effectiveDetailsUpdatedAt,
+                    completionUpdatedAt: wish.effectiveCompletionUpdatedAt,
+                    authorRole: wish.authorRole,
+                    createdAt: wish.createdAt,
+                    updatedAt: ts
+                )
+            }
         }
     }
 
@@ -336,16 +579,99 @@ public final class JournalStore: Sendable {
     @discardableResult
     public func upsertPlanEvent(_ event: PairPlanEvent) throws -> JournalSnapshot {
         let trimmedTitle = event.title.trimmingCharacters(in: .whitespacesAndNewlines)
-        let normalizedChecklist = event.checklist.compactMap { item -> PairPlanChecklistItem? in
+        let normalizedMemo = Self.normalizedOptionalText(event.memo)
+        let cleanedInputChecklist = event.checklist.compactMap { item -> PairPlanChecklistItem? in
             let title = item.title.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !title.isEmpty else { return nil }
-            return PairPlanChecklistItem(id: item.id, title: title, isDone: item.isDone, kind: item.kind)
+            return PairPlanChecklistItem(
+                id: item.id,
+                title: title,
+                isDone: item.isDone,
+                kind: item.kind,
+                createdAt: item.createdAt,
+                updatedAt: item.updatedAt
+            )
         }
         return try modify { snapshot in
             let existingIndex = snapshot.planEvents.firstIndex(where: { $0.id == event.id })
-            let existingAt = existingIndex.map { snapshot.planEvents[$0].updatedAt } ?? .distantPast
+            let existing = existingIndex.map { snapshot.planEvents[$0] }
+            let existingAt = existing?.updatedAt ?? .distantPast
             let deletedAt = snapshot.deletedPlanEvents[event.id] ?? .distantPast
-            let ts = Self.monotonicNow(after: event.updatedAt, existingAt, deletedAt)
+            var floorDates: [Date] = [
+                event.updatedAt,
+                existingAt,
+                deletedAt,
+                existing?.effectiveDetailsUpdatedAt ?? .distantPast
+            ]
+            if let existing {
+                floorDates.append(contentsOf: existing.deletedChecklistItemIDs.values)
+                floorDates.append(contentsOf: existing.checklist.compactMap(\.updatedAt))
+            }
+            floorDates.append(contentsOf: event.deletedChecklistItemIDs.values)
+            let ts = Self.monotonicNow(after: floorDates)
+
+            let existingItemsByID = Dictionary(
+                uniqueKeysWithValues: (existing?.checklist ?? []).map { ($0.id, $0) }
+            )
+            var nextDeletedItems = existing?.deletedChecklistItemIDs ?? [:]
+            for (id, date) in event.deletedChecklistItemIDs {
+                nextDeletedItems[id] = max(nextDeletedItems[id] ?? .distantPast, date)
+            }
+
+            let nextItemIDs = Set(cleanedInputChecklist.map(\.id))
+            if let existing {
+                for oldItem in existing.checklist where !nextItemIDs.contains(oldItem.id) {
+                    nextDeletedItems[oldItem.id] = max(nextDeletedItems[oldItem.id] ?? .distantPast, ts)
+                }
+            }
+
+            let eventCreatedAt = existing?.createdAt ?? event.createdAt
+            let normalizedChecklist: [PairPlanChecklistItem] = cleanedInputChecklist.enumerated().map { idx, item in
+                nextDeletedItems[item.id] = nil
+                if let prev = existingItemsByID[item.id] {
+                    let prevCreated = prev.createdAt ?? item.createdAt ?? eventCreatedAt.addingTimeInterval(Double(idx) * 0.001)
+                    if prev.hasSameContent(as: item) {
+                        return PairPlanChecklistItem(
+                            id: item.id,
+                            title: item.title,
+                            isDone: item.isDone,
+                            kind: item.kind,
+                            createdAt: prevCreated,
+                            updatedAt: prev.updatedAt ?? existing?.updatedAt ?? ts
+                        )
+                    } else {
+                        return PairPlanChecklistItem(
+                            id: item.id,
+                            title: item.title,
+                            isDone: item.isDone,
+                            kind: item.kind,
+                            createdAt: prevCreated,
+                            updatedAt: ts
+                        )
+                    }
+                } else {
+                    let created = item.createdAt ?? ts.addingTimeInterval(Double(idx) * 0.0001)
+                    return PairPlanChecklistItem(
+                        id: item.id,
+                        title: item.title,
+                        isDone: item.isDone,
+                        kind: item.kind,
+                        createdAt: created,
+                        updatedAt: ts
+                    )
+                }
+            }
+
+            let detailsChanged = existing == nil
+                || existing?.title != trimmedTitle
+                || existing?.startDayKey != event.startDayKey
+                || existing?.endDayKey != event.endDayKey
+                || existing?.icon != event.icon
+                || existing?.memo != normalizedMemo
+            let nextDetailsUpdatedAt = detailsChanged
+                ? ts
+                : (existing?.effectiveDetailsUpdatedAt ?? ts)
+
             let stored = PairPlanEvent(
                 id: event.id,
                 pairID: event.pairID,
@@ -353,10 +679,12 @@ public final class JournalStore: Sendable {
                 startDayKey: event.startDayKey,
                 endDayKey: event.endDayKey,
                 icon: event.icon,
-                memo: Self.normalizedOptionalText(event.memo),
+                memo: normalizedMemo,
                 checklist: normalizedChecklist,
+                deletedChecklistItemIDs: nextDeletedItems,
+                detailsUpdatedAt: nextDetailsUpdatedAt,
                 authorRole: event.authorRole,
-                createdAt: existingIndex.map { snapshot.planEvents[$0].createdAt } ?? event.createdAt,
+                createdAt: eventCreatedAt,
                 updatedAt: ts
             )
             if let existingIndex {
@@ -379,21 +707,154 @@ public final class JournalStore: Sendable {
                 after: existing.updatedAt, snapshot.deletedPlanEvents[id] ?? .distantPast
             )
             for idx in snapshot.dayPhotos.indices {
-                let photo = snapshot.dayPhotos[idx]
+                var photo = snapshot.dayPhotos[idx]
                 let needsPlanClear = photo.planID == id
                 let needsExcludedClear = photo.excludedPlanIDs.contains(id)
-                guard needsPlanClear || needsExcludedClear else { continue }
-                let ts = Self.monotonicNow(after: photo.updatedAt, snapshot.deletedDayPhotos[photo.id] ?? .distantPast)
+                guard needsPlanClear || needsExcludedClear || photo.linkedPlanIDs.contains(id) else { continue }
+                let ts = Self.monotonicNow(
+                    after: photo.updatedAt,
+                    photo.effectivePlanUpdatedAt,
+                    snapshot.deletedDayPhotos[photo.id] ?? .distantPast
+                )
+                if photo.linkedPlanIDs.contains(id) { photo.setPlanLinked(id, linked: false, at: ts) }
                 snapshot.dayPhotos[idx] = DayPhotoAttachment(
                     id: photo.id, pairID: photo.pairID, dayKey: photo.dayKey, authorRole: photo.authorRole,
                     mediaKind: photo.mediaKind, durationSeconds: photo.durationSeconds,
+                    linkedDayKeys: photo.linkedDayKeys,
+                    linkedDayKeyAddedAt: photo.linkedDayKeyAddedAt,
+                    removedLinkedDayKeys: photo.removedLinkedDayKeys,
+                    linkedPlanIDs: photo.linkedPlanIDs,
+                    linkedPlanAddedAt: photo.linkedPlanAddedAt,
+                    removedLinkedPlans: photo.removedLinkedPlans,
+                    linkedPlaceTagIDs: photo.linkedPlaceTagIDs,
+                    linkedPlaceTagAddedAt: photo.linkedPlaceTagAddedAt,
+                    removedLinkedPlaceTags: photo.removedLinkedPlaceTags,
+                    contentFingerprint: photo.contentFingerprint,
                     thumbnailAssetID: photo.thumbnailAssetID, placeTagID: photo.placeTagID,
                     coordinate: photo.coordinate, capturedAt: photo.capturedAt, locationName: photo.locationName,
                     planID: needsPlanClear ? nil : photo.planID,
                     excludedPlanIDs: photo.excludedPlanIDs.filter { $0 != id },
+                    tags: photo.tags,
+                    locationUpdatedAt: photo.effectiveLocationUpdatedAt,
+                    planUpdatedAt: ts,
+                    tagAddedAt: photo.tagAddedAt,
+                    removedTags: photo.removedTags,
                     createdAt: photo.createdAt, updatedAt: ts
                 )
             }
+        }
+    }
+
+    @discardableResult
+    public func upsertWishItem(_ item: PairWishItem) throws -> JournalSnapshot {
+        let trimmedTitle = item.title.trimmingCharacters(in: .whitespacesAndNewlines)
+        let normalizedCompletedDayKey = Self.normalizedOptionalText(item.completedDayKey)
+        let normalizedNote = Self.normalizedOptionalText(item.note)
+        return try modify { snapshot in
+            let existingIndex = snapshot.wishItems.firstIndex(where: { $0.id == item.id })
+            let existing = existingIndex.map { snapshot.wishItems[$0] }
+            let existingAt = existing?.updatedAt ?? .distantPast
+            let deletedAt = snapshot.deletedWishItems[item.id] ?? .distantPast
+            var floorDates: [Date] = [
+                item.updatedAt,
+                existingAt,
+                deletedAt,
+                existing?.effectiveDetailsUpdatedAt ?? .distantPast,
+                existing?.effectiveCompletionUpdatedAt ?? .distantPast
+            ]
+            if let existing {
+                floorDates.append(contentsOf: existing.linkedPhotoAddedAt.values)
+                floorDates.append(contentsOf: existing.removedLinkedPhotoIDs.values)
+            }
+            let ts = Self.monotonicNow(after: floorDates)
+
+            let detailsChanged = existing == nil
+                || existing?.title != trimmedTitle
+                || existing?.category != item.category
+                || existing?.note != normalizedNote
+            let completionChanged = existing == nil
+                || existing?.isCompleted != item.isCompleted
+                || existing?.completedDayKey != normalizedCompletedDayKey
+
+            let existingPhotoSet = Set(existing?.linkedPhotoIDs ?? [])
+            let nextPhotoSet = Set(item.linkedPhotoIDs)
+            var nextAdded = existing?.linkedPhotoAddedAt ?? [:]
+            var nextRemoved = existing?.removedLinkedPhotoIDs ?? [:]
+            for (idx, photoID) in item.linkedPhotoIDs.enumerated() {
+                nextRemoved[photoID] = nil
+                if !existingPhotoSet.contains(photoID) {
+                    nextAdded[photoID] = ts.addingTimeInterval(Double(idx) * 0.0001)
+                } else if nextAdded[photoID] == nil {
+                    nextAdded[photoID] = existing?.updatedAt ?? ts
+                }
+            }
+            for removedID in existingPhotoSet where !nextPhotoSet.contains(removedID) {
+                nextAdded[removedID] = nil
+                nextRemoved[removedID] = ts
+            }
+
+            let stored = PairWishItem(
+                id: item.id,
+                pairID: item.pairID,
+                title: trimmedTitle,
+                category: item.category,
+                isCompleted: item.isCompleted,
+                completedDayKey: normalizedCompletedDayKey,
+                linkedPhotoIDs: item.linkedPhotoIDs,
+                linkedPhotoAddedAt: nextAdded,
+                removedLinkedPhotoIDs: nextRemoved,
+                note: normalizedNote,
+                detailsUpdatedAt: detailsChanged ? ts : (existing?.effectiveDetailsUpdatedAt ?? ts),
+                completionUpdatedAt: completionChanged ? ts : (existing?.effectiveCompletionUpdatedAt ?? ts),
+                authorRole: item.authorRole,
+                createdAt: existing?.createdAt ?? item.createdAt,
+                updatedAt: ts
+            )
+            if let existingIndex {
+                snapshot.wishItems[existingIndex] = stored
+            } else {
+                snapshot.wishItems.append(stored)
+            }
+            snapshot.deletedWishItems[item.id] = nil
+        }
+    }
+
+    private static func updatedTagMetadata(
+        existing: DayPhotoAttachment?,
+        nextTags: [String],
+        timestamp: Date
+    ) -> (addedAt: [String: Date], removed: [String: Date]) {
+        var addedAt = existing?.tagAddedAt ?? [:]
+        var removed = existing?.removedTags ?? [:]
+        let existingKeys = Set((existing?.tags ?? []).map { DayPhotoAttachment.tagFoldKey($0) })
+        let nextKeys = Set(nextTags.map { DayPhotoAttachment.tagFoldKey($0) })
+
+        for (idx, tag) in nextTags.enumerated() {
+            let foldKey = DayPhotoAttachment.tagFoldKey(tag)
+            removed[foldKey] = nil
+            if !existingKeys.contains(foldKey) {
+                addedAt[foldKey] = timestamp.addingTimeInterval(Double(idx) * 0.0001)
+            } else if addedAt[foldKey] == nil {
+                addedAt[foldKey] = existing?.updatedAt ?? timestamp
+            }
+        }
+        for oldKey in existingKeys where !nextKeys.contains(oldKey) {
+            addedAt[oldKey] = nil
+            removed[oldKey] = timestamp
+        }
+        return (addedAt, removed)
+    }
+
+    @discardableResult
+    public func deleteWishItem(id: UUID) throws -> JournalSnapshot {
+        try modify { snapshot in
+            guard let index = snapshot.wishItems.firstIndex(where: { $0.id == id }) else {
+                throw JournalStoreError.recordNotFound
+            }
+            let existing = snapshot.wishItems.remove(at: index)
+            snapshot.deletedWishItems[id] = Self.monotonicNow(
+                after: existing.updatedAt, snapshot.deletedWishItems[id] ?? .distantPast
+            )
         }
     }
 
@@ -500,12 +961,15 @@ public final class JournalStore: Sendable {
     }
 
     @discardableResult
-    public func prepareForPairTransition(from previousPairID: UUID?, to nextPairID: UUID?) throws -> JournalSnapshot {
+    public func prepareForPairTransition(from previousPairID: UUID?, to nextPairID: UUID?,
+                                         resetCycleSharing: Bool = false) throws -> JournalSnapshot {
         try modify { snapshot in
             if let owner = previousPairID ?? nextPairID {
                 snapshot = snapshot.stampingUnscoped(with: owner)
             }
+            snapshot.roleCycles = resetCycleSharing ? [:] : snapshot.roleCycles.filter { $0.value.pairID == nextPairID }
             if previousPairID != nil && previousPairID != nextPairID {
+                snapshot.roleCycles = [:]
                 snapshot.roleProfiles = [:]
                 snapshot.anniversary = nil
                 snapshot.deletedMemoDays = [:]

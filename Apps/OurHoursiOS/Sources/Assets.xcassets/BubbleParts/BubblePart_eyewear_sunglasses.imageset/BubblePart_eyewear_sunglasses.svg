@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="184.32" height="184.32" viewBox="0 0 184.32 184.32">
+  <defs>
+    <linearGradient id="sgLens" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#363B59"/>
+      <stop offset="100%" stop-color="#1A1E33"/>
+    </linearGradient>
+  </defs>
+  <g transform="translate(28.16, 28.16)">
+    <path d="M 31 50 C 31 48, 59 48, 59 51 C 59 64, 54 70, 45 70 C 36 70, 31 64, 31 50 Z" fill="url(#sgLens)" stroke="#16192B" stroke-width="2.4" stroke-linejoin="round"/>
+    <path d="M 68 51 C 68 48, 96 48, 96 50 C 96 64, 91 70, 82 70 C 73 70, 68 64, 68 51 Z" fill="url(#sgLens)" stroke="#16192B" stroke-width="2.4" stroke-linejoin="round"/>
+    <path d="M 59 53 Q 63.5 51.5 68 53" fill="none" stroke="#16192B" stroke-width="3.2" stroke-linecap="round"/>
+    <path d="M 31 53 L 21 51.5 M 96 53 L 106 51.5" fill="none" stroke="#16192B" stroke-width="2.6" stroke-linecap="round"/>
+    <path d="M 36 56 L 44 51.5 M 38 61 L 49 54.5" fill="none" stroke="#FFFFFF" stroke-opacity="0.45" stroke-width="2.2" stroke-linecap="round"/>
+    <path d="M 73 56 L 81 51.5 M 75 61 L 86 54.5" fill="none" stroke="#FFFFFF" stroke-opacity="0.45" stroke-width="2.2" stroke-linecap="round"/>
+  </g>
+</svg>

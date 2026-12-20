@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="184.32" height="184.32" viewBox="0 0 184.32 184.32">
+  <defs>
+    <linearGradient id="stRed" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#F24455"/>
+      <stop offset="55%" stop-color="#D92338"/>
+      <stop offset="100%" stop-color="#B01528"/>
+    </linearGradient>
+    <linearGradient id="stFur" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="100%" stop-color="#ECEFF5"/>
+    </linearGradient>
+  </defs>
+  <g transform="translate(28.16, 28.16)">
+    <path d="M 25 101 C 16 106, 16 116, 25 119 C 31 120, 35 116, 36 110 Z" fill="url(#stRed)" stroke="#8A1423" stroke-width="2.0" stroke-linejoin="round"/>
+    <path d="M 103 101 C 112 106, 112 116, 103 119 C 97 120, 93 116, 92 110 Z" fill="url(#stRed)" stroke="#8A1423" stroke-width="2.0" stroke-linejoin="round"/>
+    <path d="M 25 99 C 38 110, 90 110, 103 99 C 106 111, 101 124, 93 128 C 76 135, 52 135, 35 128 C 27 124, 22 111, 25 99 Z" fill="url(#stRed)" stroke="#8A1423" stroke-width="2.0" stroke-linejoin="round"/>
+    <path d="M 29 116 Q 64 123 99 116 L 97 123 Q 64 129 31 123 Z" fill="#2A2D42" stroke="#181B2C" stroke-width="1.4"/>
+    <rect x="57" y="117" width="14" height="10" rx="2.8" fill="#FFD95E" stroke="#9C6A10" stroke-width="1.8"/>
+    <rect x="60.5" y="119.5" width="7" height="5" rx="1.2" fill="#2A2D42"/>
+    <path d="M 21 94 C 24 102, 34 106, 43 105 C 49 110, 58 111, 64 109 C 70 111, 79 110, 85 105 C 94 106, 104 102, 107 94 C 110 101, 106 111, 95 113 C 85 116, 74 117, 64 115 C 54 117, 43 116, 33 113 C 22 111, 18 101, 21 94 Z" fill="url(#stFur)" stroke="#8F98B0" stroke-width="1.8" stroke-linejoin="round"/>
+    <path d="M 33 127 Q 64 134 95 127 C 96 131, 91 134, 83 134 Q 64 137 45 134 C 37 134, 32 131, 33 127 Z" fill="url(#stFur)" stroke="#8F98B0" stroke-width="1.6" stroke-linejoin="round"/>
+  </g>
+</svg>

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="184.32" height="184.32" viewBox="0 0 184.32 184.32">
+  <defs>
+    <linearGradient id="mdWood" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#E6C28F"/>
+      <stop offset="100%" stop-color="#C2945B"/>
+    </linearGradient>
+  </defs>
+  <g transform="translate(28.16, 28.16)">
+    <path d="M 79 11 C 85 1, 89 -7, 94 -12" fill="none" stroke="#857342" stroke-width="1.6" stroke-linecap="round"/>
+    <ellipse cx="92" cy="-10" rx="5.5" ry="2.2" transform="rotate(-48 92 -10)" fill="#F2E2A6" stroke="#A6904B" stroke-width="1.1"/>
+    <path d="M 45 12 L 83 12 L 79 18 L 49 18 Z" fill="url(#mdWood)" stroke="#7D5628" stroke-width="1.8" stroke-linejoin="round"/>
+    <circle cx="54" cy="8.5" r="5.2" fill="#FFFFFF" stroke="#9AA3B8" stroke-width="1.5"/>
+    <circle cx="64" cy="8.5" r="5.2" fill="#FFFFFF" stroke="#9AA3B8" stroke-width="1.5"/>
+    <circle cx="74" cy="8.5" r="5.2" fill="#FFFFFF" stroke="#9AA3B8" stroke-width="1.5"/>
+    <circle cx="59" cy="1.2" r="5.2" fill="#FFFFFF" stroke="#9AA3B8" stroke-width="1.5"/>
+    <circle cx="69" cy="1.2" r="5.2" fill="#FFFFFF" stroke="#9AA3B8" stroke-width="1.5"/>
+    <circle cx="64" cy="-6.2" r="5.4" fill="#FFF099" stroke="#C4921A" stroke-width="1.5"/>
+  </g>
+</svg>

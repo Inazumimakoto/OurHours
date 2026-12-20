@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="184.32" height="184.32" viewBox="0 0 184.32 184.32">
+  <defs>
+    <radialGradient id="mwCheekL" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#9EE6FF" stop-opacity="0.38"/>
+      <stop offset="100%" stop-color="#9EE6FF" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="mwCheekR" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#FFB8E6" stop-opacity="0.38"/>
+      <stop offset="100%" stop-color="#FFB8E6" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <g transform="translate(28.16, 28.16)">
+    <ellipse cx="34" cy="70" rx="13" ry="7.5" fill="url(#mwCheekL)"/>
+    <ellipse cx="94" cy="66" rx="13" ry="7.5" fill="url(#mwCheekR)"/>
+    <circle cx="27" cy="71.5" r="1.4" fill="#FFFFFF"/>
+    <circle cx="31.5" cy="68.5" r="1.2" fill="#B8F4FF"/>
+    <circle cx="36" cy="72" r="1.5" fill="#FFF0A8"/>
+    <circle cx="40.5" cy="69" r="1.1" fill="#FFFFFF"/>
+    <circle cx="58" cy="66.5" r="1.1" fill="#E6CCFF"/>
+    <circle cx="69" cy="65.5" r="1.2" fill="#FFFFFF"/>
+    <circle cx="87" cy="67" r="1.3" fill="#B8F4FF"/>
+    <circle cx="91.5" cy="69.5" r="1.5" fill="#FFF0A8"/>
+    <circle cx="96" cy="65.5" r="1.2" fill="#FFD1EE"/>
+    <circle cx="100.5" cy="67.5" r="1.4" fill="#FFFFFF"/>
+    <path d="M 34.00 66.20 Q 34.91 69.09 37.80 70.00 Q 34.91 70.91 34.00 73.80 Q 33.09 70.91 30.20 70.00 Q 33.09 69.09 34.00 66.20 Z" fill="#FFFFFF"/>
+    <path d="M 94.00 63.20 Q 94.91 66.09 97.80 67.00 Q 94.91 67.91 94.00 70.80 Q 93.09 67.91 90.20 67.00 Q 93.09 66.09 94.00 63.20 Z" fill="#FFFFFF"/>
+  </g>
+</svg>

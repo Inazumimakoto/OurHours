@@ -13,29 +13,29 @@ struct QRScannerView: View {
         NavigationStack {
             Group {
                 if let cameraError {
-                    ContentUnavailableView("カメラを使用できません", systemImage: "camera", description: Text(cameraError))
+                    ContentUnavailableView(OHText("カメラを使用できません", "無法使用相機"), systemImage: "camera", description: Text(cameraError))
                 } else if authorization == .authorized {
                     if scenePhase == .active {
                         ScannerPreview(onScan: onScan, onError: { cameraError = $0 })
-                            .accessibilityLabel("相手のQRコードをカメラに向けてください")
+                            .accessibilityLabel(OHText("相手のQRコードをカメラに向けてください", "請將相機對準對方的 QR Code"))
                     }
                 } else if authorization == .notDetermined {
-                    ProgressView("カメラの許可を待っています")
+                    ProgressView(OHText("カメラの許可を待っています", "正在等待相機授權"))
                 } else {
                     ContentUnavailableView {
-                        Label("カメラへのアクセスが必要です", systemImage: "camera")
+                        Label(OHText("カメラへのアクセスが必要です", "需要相機存取權限"), systemImage: "camera")
                     } description: {
-                        Text("設定でカメラを許可するか、前の画面で招待URLを貼り付けてください。")
+                        Text(OHText("設定でカメラを許可するか、前の画面で招待URLを貼り付けてください。", "請到設定中允許使用相機，或回到上一頁貼上邀請連結。"))
                     } actions: {
-                        Button("設定を開く") {
+                        Button(OHText("設定を開く", "開啟設定")) {
                             if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
                         }
                     }
                 }
             }
-            .navigationTitle("QRコードを読み取る")
+            .navigationTitle(OHText("QRコードを読み取る", "掃描 QR Code"))
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { Button("閉じる") { dismiss() }.font(FoamFont.bold(16)) }
+            .toolbar { Button(OHText("閉じる", "關閉")) { dismiss() }.font(FoamFont.bold(16)) }
             .task {
                 if AVCaptureDevice.authorizationStatus(for: .video) == .notDetermined {
                     _ = await AVCaptureDevice.requestAccess(for: .video)
@@ -71,7 +71,7 @@ private struct ScannerPreview: UIViewRepresentable {
             guard coordinator?.isPresented == true else { return }
             switch result {
             case .success(let text): onScan(text)
-            case .failure: onError("カメラでQRコードを読み取れません。招待URLを貼り付けてください。")
+            case .failure: onError(OHText("カメラでQRコードを読み取れません。招待URLを貼り付けてください。", "相機無法掃描 QR Code，請改為貼上邀請連結。"))
             }
         }
         return view

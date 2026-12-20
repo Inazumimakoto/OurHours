@@ -1,4 +1,5 @@
 import Foundation
+import OurHoursWidgetShared
 
 public enum AnniversaryMarkStyle: String, Codable, Sendable, Equatable, Hashable, CaseIterable, Identifiable {
     case heart
@@ -12,12 +13,12 @@ public enum AnniversaryMarkStyle: String, Codable, Sendable, Equatable, Hashable
 
     public var displayName: String {
         switch self {
-        case .heart: "ハート"
-        case .sparkles: "きらきら"
-        case .infinity: "インフィニティ"
-        case .star: "ほし"
-        case .crown: "おうかん"
-        case .none: "なし"
+        case .heart: coreText("ハート", "愛心")
+        case .sparkles: coreText("きらきら", "閃耀星光")
+        case .infinity: coreText("インフィニティ", "無限符號")
+        case .star: coreText("ほし", "星星")
+        case .crown: coreText("おうかん", "皇冠")
+        case .none: coreText("なし", "無")
         }
     }
 }
@@ -34,12 +35,12 @@ public enum BirthdayMarkStyle: String, Codable, Sendable, Equatable, Hashable, C
 
     public var displayName: String {
         switch self {
-        case .cake: "ケーキ"
-        case .balloon: "ふうせん"
-        case .gift: "プレゼント"
-        case .popper: "クラッカー"
-        case .crown: "おうかん"
-        case .none: "なし"
+        case .cake: coreText("ケーキ", "蛋糕")
+        case .balloon: coreText("ふうせん", "氣球")
+        case .gift: coreText("プレゼント", "禮物")
+        case .popper: coreText("クラッカー", "拉炮")
+        case .crown: coreText("おうかん", "皇冠")
+        case .none: coreText("なし", "無")
         }
     }
 }
@@ -51,9 +52,9 @@ public enum SeasonalDayKind: String, Sendable, Equatable, Hashable {
 
     public var displayName: String {
         switch self {
-        case .valentinesDay: "バレンタイン"
-        case .whiteDay: "ホワイトデー"
-        case .christmas: "クリスマス"
+        case .valentinesDay: coreText("バレンタイン", "情人節")
+        case .whiteDay: coreText("ホワイトデー", "白色情人節")
+        case .christmas: coreText("クリスマス", "聖誕節")
         }
     }
 }

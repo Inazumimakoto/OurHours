@@ -233,4 +233,168 @@ struct PairPlanEventTests {
         #expect(PairPlanAlbumResolver.effectivePlan(for: explicitOutsidePhoto, among: [trip, dinner])?.id == trip.id)
         #expect(PairPlanAlbumResolver.effectivePlan(for: excludedPhoto, among: [trip, dinner]) == nil)
     }
+
+    @Test func concurrentPlanChecklistAndDetailsEditsMergeWithoutDataLossAndCommutatively() throws {
+        let dirA = URL.temporaryDirectory.appendingPathComponent("PlanMergeA-\(UUID().uuidString)")
+        let dirB = URL.temporaryDirectory.appendingPathComponent("PlanMergeB-\(UUID().uuidString)")
+        defer {
+            try? FileManager.default.removeItem(at: dirA)
+            try? FileManager.default.removeItem(at: dirB)
+        }
+
+        let storeA = JournalStore(directory: dirA)
+        let storeB = JournalStore(directory: dirB)
+        let pairID = UUID()
+
+        let existingKeep = PairPlanChecklistItem(title: "新幹線チケット", isDone: false, kind: .packing)
+        let existingDelete = PairPlanChecklistItem(title: "傘", isDone: false, kind: .packing)
+        let basePlan = PairPlanEvent(
+            pairID: pairID,
+            title: "箱根旅行",
+            startDayKey: "2026-12-01",
+            endDayKey: "2026-12-02",
+            icon: .trip,
+            memo: "最初のメモ",
+            checklist: [existingKeep, existingDelete],
+            authorRole: .partnerA
+        )
+
+        let seeded = try storeA.upsertPlanEvent(basePlan)
+        _ = try storeB.mergeRemote(seeded)
+
+        // Partner A edits title/memo, deletes "傘", and adds a todo item
+        let planA = try #require(try storeA.load().planEvents.first)
+        let itemA = PairPlanChecklistItem(title: "大涌谷で黒たまご", isDone: false, kind: .todo)
+        var checklistA = planA.checklist.filter { $0.id != existingDelete.id }
+        checklistA.append(itemA)
+        _ = try storeA.upsertPlanEvent(PairPlanEvent(
+            id: planA.id,
+            pairID: pairID,
+            title: "箱根温泉旅行",
+            startDayKey: planA.startDayKey,
+            endDayKey: planA.endDayKey,
+            icon: .stay,
+            memo: "旅館チェックイン15時",
+            checklist: checklistA,
+            deletedChecklistItemIDs: planA.deletedChecklistItemIDs,
+            detailsUpdatedAt: planA.detailsUpdatedAt,
+            authorRole: planA.authorRole,
+            createdAt: planA.createdAt,
+            updatedAt: .now
+        ))
+
+        // Partner B concurrently checks off "新幹線チケット" and adds a packing item (without touching title/memo)
+        let planB = try #require(try storeB.load().planEvents.first)
+        let itemB = PairPlanChecklistItem(title: "モバイルバッテリー", isDone: false, kind: .packing)
+        var checklistB = planB.checklist
+        if let idx = checklistB.firstIndex(where: { $0.id == existingKeep.id }) {
+            checklistB[idx].isDone = true
+        }
+        checklistB.append(itemB)
+        _ = try storeB.upsertPlanEvent(PairPlanEvent(
+            id: planB.id,
+            pairID: pairID,
+            title: planB.title,
+            startDayKey: planB.startDayKey,
+            endDayKey: planB.endDayKey,
+            icon: planB.icon,
+            memo: planB.memo,
+            checklist: checklistB,
+            deletedChecklistItemIDs: planB.deletedChecklistItemIDs,
+            detailsUpdatedAt: planB.detailsUpdatedAt,
+            authorRole: planB.authorRole,
+            createdAt: planB.createdAt,
+            updatedAt: Date().addingTimeInterval(2)
+        ))
+
+        let snapA = try storeA.load()
+        let snapB = try storeB.load()
+        let mergedAB = JournalMerger.merge(local: snapA, remote: snapB)
+        let mergedBA = JournalMerger.merge(local: snapB, remote: snapA)
+        #expect(mergedAB == mergedBA)
+
+        let mergedPlan = try #require(mergedAB.planEvents.first)
+        // Partner A's title/icon/memo edit survives even though Partner B's checklist edit had a later timestamp
+        #expect(mergedPlan.title == "箱根温泉旅行")
+        #expect(mergedPlan.icon == .stay)
+        #expect(mergedPlan.memo == "旅館チェックイン15時")
+        // Partner B's toggle survives, Partner A's deletion survives, and BOTH newly added items survive
+        #expect(mergedPlan.checklist.first(where: { $0.id == existingKeep.id })?.isDone == true)
+        #expect(!mergedPlan.checklist.contains(where: { $0.id == existingDelete.id }))
+        #expect(mergedPlan.checklist.contains(where: { $0.id == itemA.id && $0.title == "大涌谷で黒たまご" }))
+        #expect(mergedPlan.checklist.contains(where: { $0.id == itemB.id && $0.title == "モバイルバッテリー" }))
+    }
+
+    @Test func concurrentWishItemEditsMergeDetailsCompletionAndLinkedPhotosCommutatively() throws {
+        let dirA = URL.temporaryDirectory.appendingPathComponent("WishMergeA-\(UUID().uuidString)")
+        let dirB = URL.temporaryDirectory.appendingPathComponent("WishMergeB-\(UUID().uuidString)")
+        defer {
+            try? FileManager.default.removeItem(at: dirA)
+            try? FileManager.default.removeItem(at: dirB)
+        }
+
+        let storeA = JournalStore(directory: dirA)
+        let storeB = JournalStore(directory: dirB)
+        let pairID = UUID()
+        let photoKeep = UUID()
+        let photoRemove = UUID()
+        let photoA = UUID()
+        let photoB = UUID()
+
+        let baseWish = PairWishItem(
+            pairID: pairID,
+            title: "夜の水族館",
+            category: .outing,
+            isCompleted: false,
+            linkedPhotoIDs: [photoKeep, photoRemove],
+            note: nil,
+            authorRole: .partnerA
+        )
+        let seeded = try storeA.upsertWishItem(baseWish)
+        _ = try storeB.mergeRemote(seeded)
+
+        // Partner A updates note, unlinks photoRemove, links photoA
+        let wishA = try #require(try storeA.load().wishItems.first)
+        _ = try storeA.upsertWishItem(PairWishItem(
+            id: wishA.id,
+            pairID: pairID,
+            title: wishA.title,
+            category: wishA.category,
+            isCompleted: wishA.isCompleted,
+            completedDayKey: wishA.completedDayKey,
+            linkedPhotoIDs: [photoKeep, photoA],
+            note: "クラゲがきれいだった",
+            authorRole: wishA.authorRole,
+            createdAt: wishA.createdAt,
+            updatedAt: .now
+        ))
+
+        // Partner B marks completed and links photoB later
+        let wishB = try #require(try storeB.load().wishItems.first)
+        _ = try storeB.upsertWishItem(PairWishItem(
+            id: wishB.id,
+            pairID: pairID,
+            title: wishB.title,
+            category: wishB.category,
+            isCompleted: true,
+            completedDayKey: "2026-11-26",
+            linkedPhotoIDs: [photoKeep, photoRemove, photoB],
+            note: wishB.note,
+            authorRole: wishB.authorRole,
+            createdAt: wishB.createdAt,
+            updatedAt: Date().addingTimeInterval(2)
+        ))
+
+        let snapA = try storeA.load()
+        let snapB = try storeB.load()
+        let mergedAB = JournalMerger.merge(local: snapA, remote: snapB)
+        let mergedBA = JournalMerger.merge(local: snapB, remote: snapA)
+        #expect(mergedAB == mergedBA)
+
+        let mergedWish = try #require(mergedAB.wishItems.first)
+        #expect(mergedWish.isCompleted == true)
+        #expect(mergedWish.completedDayKey == "2026-11-26")
+        #expect(mergedWish.note == "クラゲがきれいだった")
+        #expect(Set(mergedWish.linkedPhotoIDs) == Set([photoKeep, photoA, photoB]))
+    }
 }

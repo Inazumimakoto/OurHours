@@ -1,4 +1,5 @@
 import Foundation
+import OurHoursWidgetShared
 
 public enum BubbleColorTheme: String, Codable, Sendable, Equatable, Hashable, CaseIterable, Identifiable {
     case clear
@@ -23,6 +24,11 @@ public enum BubbleColorTheme: String, Codable, Sendable, Equatable, Hashable, Ca
     case crimsonDawn
     case easterPastel
     case milkyWay
+    case passportBlue
+    case dreamyAurora
+    case roseQuartz
+    case midnightGalaxy
+    case pearlIridescent
 
     public static let starterColors: [BubbleColorTheme] = [
         .clear,
@@ -39,27 +45,32 @@ public enum BubbleColorTheme: String, Codable, Sendable, Equatable, Hashable, Ca
     public var displayName: String {
         switch self {
         case .clear: "透明"
-        case .skyBlue: "みずいろ"
-        case .sakuraPink: "さくらピンク"
-        case .lavender: "ラベンダー"
-        case .mint: "ミント"
-        case .honeyYellow: "はちみつ"
-        case .coral: "コーラル"
-        case .peachCream: "ももクリーム"
-        case .matcha: "まっちゃ"
-        case .sodaPop: "ソーダ"
-        case .berryRose: "ベリーローズ"
-        case .sunsetGlow: "ゆうやけ"
-        case .oceanDeep: "うみいろ"
-        case .moonlight: "つきあかり"
-        case .champagneGold: "シャンパン"
-        case .auroraPrism: "オーロラ"
-        case .snowCrystal: "ゆきホワイト"
-        case .santaRuby: "サンタルビー"
-        case .chocoMocha: "ショコラ"
-        case .crimsonDawn: "あけぼの紅"
-        case .easterPastel: "イースターパステル"
-        case .milkyWay: "あまのがわ"
+        case .skyBlue: coreText("みずいろ", "天空藍")
+        case .sakuraPink: coreText("さくらピンク", "櫻花粉")
+        case .lavender: coreText("ラベンダー", "薰衣草紫")
+        case .mint: coreText("ミント", "薄荷綠")
+        case .honeyYellow: coreText("はちみつ", "蜂蜜黃")
+        case .coral: coreText("コーラル", "珊瑚橘")
+        case .peachCream: coreText("ももクリーム", "蜜桃奶霜")
+        case .matcha: coreText("まっちゃ", "抹茶綠")
+        case .sodaPop: coreText("ソーダ", "蘇打藍")
+        case .berryRose: coreText("ベリーローズ", "莓果玫瑰")
+        case .sunsetGlow: coreText("ゆうやけ", "晚霞")
+        case .oceanDeep: coreText("うみいろ", "深海藍")
+        case .moonlight: coreText("つきあかり", "月光")
+        case .champagneGold: coreText("シャンパン", "香檳金")
+        case .auroraPrism: coreText("オーロラ", "極光")
+        case .snowCrystal: coreText("ゆきホワイト", "初雪白")
+        case .santaRuby: coreText("サンタルビー", "聖誕寶石紅")
+        case .chocoMocha: coreText("ショコラ", "巧克力摩卡")
+        case .crimsonDawn: coreText("あけぼの紅", "晨曦紅")
+        case .easterPastel: coreText("イースターパステル", "復活節粉彩")
+        case .milkyWay: coreText("あまのがわ", "銀河")
+        case .passportBlue: coreText("トラベルブルー", "旅行藍")
+        case .dreamyAurora: coreText("ドリームオーロラ", "夢幻極光")
+        case .roseQuartz: coreText("ローズクォーツ", "粉晶")
+        case .midnightGalaxy: coreText("ミッドナイト銀河", "午夜星河")
+        case .pearlIridescent: coreText("パールオーロラ", "珍珠極光")
         }
     }
 }
@@ -110,6 +121,7 @@ public struct SyncedRoleProfile: Codable, Sendable, Equatable {
     public let expression: BubbleExpression
     public let expressionRotationPool: [BubbleExpression]
     public let decorations: BubbleDecorationLoadout
+    public let plusEntitlement: SyncedPlusEntitlement?
     public let updatedAt: Date
 
     private enum CodingKeys: String, CodingKey {
@@ -119,6 +131,7 @@ public struct SyncedRoleProfile: Codable, Sendable, Equatable {
         case expression
         case expressionRotationPool
         case decorations
+        case plusEntitlement
         case updatedAt
     }
 
@@ -129,6 +142,7 @@ public struct SyncedRoleProfile: Codable, Sendable, Equatable {
         expression: BubbleExpression = .classic,
         expressionRotationPool: [BubbleExpression] = [],
         decorations: BubbleDecorationLoadout = .none,
+        plusEntitlement: SyncedPlusEntitlement? = nil,
         updatedAt: Date
     ) {
         self.bubbleColor = bubbleColor
@@ -137,6 +151,7 @@ public struct SyncedRoleProfile: Codable, Sendable, Equatable {
         self.expression = expression
         self.expressionRotationPool = Self.deduplicated(expressionRotationPool)
         self.decorations = decorations
+        self.plusEntitlement = plusEntitlement
         self.updatedAt = updatedAt
     }
 
@@ -151,6 +166,7 @@ public struct SyncedRoleProfile: Codable, Sendable, Equatable {
         let rawPool = try container.decodeIfPresent([String].self, forKey: .expressionRotationPool) ?? []
         expressionRotationPool = Self.deduplicated(rawPool.compactMap(BubbleExpression.init(rawValue:)))
         decorations = try container.decodeIfPresent(BubbleDecorationLoadout.self, forKey: .decorations) ?? .none
+        plusEntitlement = try container.decodeIfPresent(SyncedPlusEntitlement.self, forKey: .plusEntitlement)
         updatedAt = try container.decode(Date.self, forKey: .updatedAt)
     }
 

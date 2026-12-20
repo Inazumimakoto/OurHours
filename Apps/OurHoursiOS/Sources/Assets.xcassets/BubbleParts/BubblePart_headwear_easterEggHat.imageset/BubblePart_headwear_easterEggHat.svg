@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="184.32" height="184.32" viewBox="0 0 184.32 184.32">
+  <defs>
+    <linearGradient id="eeEgg" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFF29E"/>
+      <stop offset="48%" stop-color="#FFB8DA"/>
+      <stop offset="100%" stop-color="#9EF0D6"/>
+    </linearGradient>
+  </defs>
+  <g transform="translate(28.16, 28.16)">
+    <path d="M 64 -15 C 75 -15, 81 0, 80 12 C 79 18, 49 18, 48 12 C 47 0, 53 -15, 64 -15 Z" fill="url(#eeEgg)" stroke="#8F6BA6" stroke-width="2.0" stroke-linejoin="round"/>
+    <path d="M 49 3 L 54 -1 L 59 4 L 64 -1 L 69 4 L 74 -1 L 79 3" fill="none" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="57" cy="9" r="2.0" fill="#FFFFFF" fill-opacity="0.9"/>
+    <circle cx="64" cy="10.5" r="2.0" fill="#FFFFFF" fill-opacity="0.9"/>
+    <circle cx="71" cy="9" r="2.0" fill="#FFFFFF" fill-opacity="0.9"/>
+    <circle cx="64" cy="-6" r="2.1" fill="#FFFFFF" fill-opacity="0.88"/>
+    <path d="M 55 15 C 50 11, 46 14, 49 18 C 52 20, 56 18, 58 16 Z" fill="#FF85B8" stroke="#A6386B" stroke-width="1.4"/>
+    <path d="M 73 15 C 78 11, 82 14, 79 18 C 76 20, 72 18, 70 16 Z" fill="#FF85B8" stroke="#A6386B" stroke-width="1.4"/>
+  </g>
+</svg>

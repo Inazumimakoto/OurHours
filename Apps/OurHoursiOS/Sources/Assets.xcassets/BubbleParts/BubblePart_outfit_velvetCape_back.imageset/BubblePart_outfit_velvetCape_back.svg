@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="184.32" height="184.32" viewBox="0 0 184.32 184.32">
+  <defs>
+
+  </defs>
+  <g transform="translate(28.16, 28.16)">
+    <path d="M 20 98 C 12 114, 14 128, 28 131 Q 64 139 100 131 C 114 128, 116 114, 108 98 Z" fill="#470D2A" stroke="#360920" stroke-width="1.8" stroke-linejoin="round"/>
+  </g>
+</svg>

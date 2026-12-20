@@ -1,0 +1,18 @@
+{
+  "locale": "zh-Hant",
+  "subscriptionGroupName": "OurHours Plus",
+  "products": {
+    "io.github.inazumimakoto.OurHours.plus.lifetime": {
+      "displayName": "OurHours Plus 買斷方案",
+      "description": "一次買斷，兩人永久共享 Plus。照片張數無上限，還能加入影片、查看回顧和使用小工具。"
+    },
+    "io.github.inazumimakoto.OurHours.plus.yearly": {
+      "displayName": "OurHours Plus 年繳方案",
+      "description": "年繳一次，兩人共享 Plus。照片張數無上限，還能加入影片、查看回顧和使用小工具。"
+    },
+    "io.github.inazumimakoto.OurHours.plus.monthly": {
+      "displayName": "OurHours Plus 月繳方案",
+      "description": "按月付費，兩人共享 Plus。照片張數無上限，還能加入影片、查看回顧和使用小工具。"
+    }
+  }
+}

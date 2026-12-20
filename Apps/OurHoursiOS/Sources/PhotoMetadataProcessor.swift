@@ -1,6 +1,5 @@
 import AVFoundation
 @preconcurrency import CoreLocation
-import CoreTransferable
 import Foundation
 import ImageIO
 import MapKit
@@ -8,28 +7,15 @@ import OurHoursCore
 import UIKit
 import UniformTypeIdentifiers
 
-struct PickedVideoFile: Transferable, Sendable {
-    let url: URL
-
-    static var transferRepresentation: some TransferRepresentation {
-        FileRepresentation(importedContentType: .movie) { received in
-            let ext = received.file.pathExtension.isEmpty ? "mov" : received.file.pathExtension
-            let copyURL = FileManager.default.temporaryDirectory
-                .appendingPathComponent("oh-picked-\(UUID().uuidString).\(ext)")
-            try FileManager.default.copyItem(at: received.file, to: copyURL)
-            return Self(url: copyURL)
-        }
-    }
-}
-
 struct ProcessedDayPhoto: Sendable {
-    let jpegData: Data
+    let imageData: Data
+    let thumbnail: Data?
     let coordinate: GeoCoordinate?
     let capturedAt: Date?
 }
 
 struct ProcessedDayVideo: Sendable {
-    let videoData: Data
+    let file: URL
     let thumbnailJPEGData: Data
     let durationSeconds: Double
     let coordinate: GeoCoordinate?
@@ -48,6 +34,32 @@ enum PhotoMetadataProcessor {
         formatter.dateFormat = "yyyy:MM:dd HH:mm:ss"
         return formatter
     }()
+
+    static func inlineThumbnail(from jpeg: Data) -> Data? {
+        guard let image = loadNormalizedImage(from: jpeg, maxPixelDimension: 384)?.cgImage else { return nil }
+        return inlineThumbnail(image)
+    }
+
+    static func inlineThumbnail(_ source: CGImage) -> Data? {
+        for size: CGFloat in [384, 320, 240, 160] {
+            let scale = min(1, size / CGFloat(max(source.width, source.height)))
+            let width = max(1, Int(CGFloat(source.width) * scale))
+            let height = max(1, Int(CGFloat(source.height) * scale))
+            guard let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8,
+                                          bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
+                                          bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { return nil }
+            context.interpolationQuality = .high
+            context.draw(source, in: CGRect(x: 0, y: 0, width: width, height: height))
+            guard let resized = context.makeImage() else { return nil }
+            let image = UIImage(cgImage: resized)
+            for quality: CGFloat in [0.75, 0.6, 0.45, 0.3] {
+                if let data = image.jpegData(compressionQuality: quality), data.count <= 48 * 1024 - 64 {
+                    return data
+                }
+            }
+        }
+        return nil
+    }
 
     static func loadNormalizedImage(from rawData: Data, maxPixelDimension: CGFloat = 1400) -> UIImage? {
         guard let source = CGImageSourceCreateWithData(rawData as CFData, nil) else { return nil }
@@ -82,10 +94,16 @@ enum PhotoMetadataProcessor {
         guard let cgImage = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else {
             return nil
         }
-        // Re-encoding UIImage as JPEG strips all original EXIF/GPS metadata from stored & uploaded bytes.
-        let image = UIImage(cgImage: cgImage)
-        guard let jpegData = image.jpegData(compressionQuality: jpegQuality) else { return nil }
-        return ProcessedDayPhoto(jpegData: jpegData, coordinate: coordinate, capturedAt: capturedAt)
+        // A fresh destination receives only normalized pixels, never source EXIF/GPS.
+        func encodeHEIC() -> Data? {
+            let bytes = NSMutableData()
+            guard let destination = CGImageDestinationCreateWithData(bytes, UTType.heic.identifier as CFString, 1, nil) else { return nil }
+            CGImageDestinationAddImage(destination, cgImage, [kCGImageDestinationLossyCompressionQuality: jpegQuality] as CFDictionary)
+            guard CGImageDestinationFinalize(destination) else { return nil }
+            return bytes as Data
+        }
+        guard let data = encodeHEIC() ?? UIImage(cgImage: cgImage).jpegData(compressionQuality: jpegQuality) else { return nil }
+        return ProcessedDayPhoto(imageData: data, thumbnail: inlineThumbnail(cgImage), coordinate: coordinate, capturedAt: capturedAt)
     }
 
     static func processAvatar(
@@ -128,9 +146,9 @@ enum PhotoMetadataProcessor {
     static func processDayVideo(
         from sourceURL: URL,
         onProgress: (@Sendable (Double) -> Void)? = nil
-    ) async -> ProcessedDayVideo? {
+    ) async throws -> ProcessedDayVideo? {
         let asset = AVURLAsset(url: sourceURL)
-        guard let durationTime = try? await asset.load(.duration) else { return nil }
+        let durationTime = try await asset.load(.duration)
         let duration = CMTimeGetSeconds(durationTime)
         guard duration.isFinite, duration > 0 else { return nil }
 
@@ -150,59 +168,14 @@ enum PhotoMetadataProcessor {
         let generator = AVAssetImageGenerator(asset: asset)
         generator.appliesPreferredTrackTransform = true
         generator.maximumSize = CGSize(width: 1200, height: 1200)
-        guard let thumbnailCG = try? await generator.image(at: .zero).image,
-              let thumbnailData = UIImage(cgImage: thumbnailCG).jpegData(compressionQuality: 0.80) else {
+        let thumbnailCG = try await generator.image(at: .zero).image
+        guard let thumbnailData = UIImage(cgImage: thumbnailCG).jpegData(compressionQuality: 0.80) else {
             return nil
         }
 
-        let softLimitBytes = 40 * 1024 * 1024
-        let hardLimitBytes = 45 * 1024 * 1024
-
-        var exportedData = await exportMP4(asset: asset, preset: AVAssetExportPreset1280x720, onProgress: onProgress)
-        if exportedData == nil || (exportedData?.count ?? 0) > softLimitBytes {
-            onProgress?(0)
-            exportedData = await exportMP4(asset: asset, preset: AVAssetExportPresetMediumQuality, onProgress: onProgress)
-        }
-        guard let videoData = exportedData, videoData.count <= hardLimitBytes else {
-            return nil
-        }
-
-        return ProcessedDayVideo(
-            videoData: videoData,
-            thumbnailJPEGData: thumbnailData,
-            durationSeconds: duration,
-            coordinate: coordinate,
-            capturedAt: capturedAt
-        )
-    }
-
-    private static func exportMP4(
-        asset: AVAsset,
-        preset: String,
-        onProgress: (@Sendable (Double) -> Void)? = nil
-    ) async -> Data? {
-        guard let session = AVAssetExportSession(asset: asset, presetName: preset) else { return nil }
-        let outURL = FileManager.default.temporaryDirectory
-            .appendingPathComponent("oh-video-\(UUID().uuidString).mp4")
-        defer { try? FileManager.default.removeItem(at: outURL) }
-        session.shouldOptimizeForNetworkUse = true
-        let stateStream = session.states(updateInterval: 0.15)
-        let progressTask = Task {
-            for await state in stateStream {
-                if Task.isCancelled { break }
-                if case let .exporting(progress) = state {
-                    onProgress?(min(1.0, max(0.0, progress.fractionCompleted)))
-                }
-            }
-        }
-        defer { progressTask.cancel() }
-        do {
-            try await session.export(to: outURL, as: .mp4)
-            onProgress?(1.0)
-            return try Data(contentsOf: outURL)
-        } catch {
-            return nil
-        }
+        guard let output = try await DayVideoEncoder.encode(asset, duration: duration, progress: onProgress) else { return nil }
+        return ProcessedDayVideo(file: output, thumbnailJPEGData: thumbnailData, durationSeconds: duration,
+                                 coordinate: coordinate, capturedAt: capturedAt)
     }
 
     private static func parseISO6709(_ raw: String) -> GeoCoordinate? {
@@ -234,7 +207,7 @@ enum PhotoMetadataProcessor {
         guard coordinate.isValid else { return nil }
         let location = CLLocation(latitude: coordinate.latitude, longitude: coordinate.longitude)
         guard let request = MKReverseGeocodingRequest(location: location) else { return nil }
-        request.preferredLocale = Locale(identifier: "ja_JP")
+        request.preferredLocale = Locale(identifier: OHText("ja_JP", "zh_Hant_TW"))
         guard let items = try? await request.mapItems, let item = items.first else { return nil }
 
         let city = item.addressRepresentations?.cityName

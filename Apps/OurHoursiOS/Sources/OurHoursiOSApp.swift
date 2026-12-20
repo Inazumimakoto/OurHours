@@ -1,10 +1,11 @@
-import BackgroundTasks
+@preconcurrency import BackgroundTasks
 import CloudKit
 import CoreBluetooth
 import OurHoursCore
 import SwiftUI
 import Synchronization
 import UIKit
+@preconcurrency import UserNotifications
 
 @main
 struct OurHoursiOSApp: App {
@@ -53,28 +54,40 @@ struct OurHoursiOSApp: App {
                 }
             }
             .preferredColorScheme(.light)
+            .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged)) { _ in
+                delegate.appModel?.refreshCycleDay()
+            }
+            .onOpenURL { url in
+                delegate.appModel?.handleDeepLink(url)
+            }
             .onChange(of: scenePhase) { _, newPhase in
                 if newPhase == .active {
                     delegate.handleForegroundActivation()
-                } else if newPhase == .background {
-                    delegate.scheduleBackgroundAppRefresh()
+                } else {
+                    delegate.handleForegroundDeactivation()
+                    if newPhase == .background {
+                        delegate.scheduleBackgroundTasks()
+                    }
                 }
+            }
+            .onChange(of: delegate.backgroundTasksEnabled) {
+                delegate.scheduleBackgroundTasks()
             }
         }
     }
 }
 
-private final class BackgroundRefreshCoordinator: @unchecked Sendable {
+private final class BackgroundTaskCoordinator: @unchecked Sendable {
     private struct State {
         var isCompleted = false
         var isExpired = false
         var workTask: Task<Void, Never>?
     }
 
-    private let task: BGAppRefreshTask
+    private let task: BGTask
     private let state = Mutex(State())
 
-    init(task: BGAppRefreshTask) {
+    init(task: BGTask) {
         self.task = task
     }
 
@@ -101,23 +114,31 @@ private final class BackgroundRefreshCoordinator: @unchecked Sendable {
     }
 
     func complete(success: Bool) {
-        let shouldComplete = state.withLock { state -> Bool in
-            guard !state.isCompleted else { return false }
+        let result = state.withLock { state -> Bool? in
+            guard !state.isCompleted else { return nil }
             state.isCompleted = true
             state.workTask = nil
-            return true
+            return success && !state.isExpired
         }
-        if shouldComplete {
-            task.setTaskCompleted(success: success)
+        if let result {
+            task.setTaskCompleted(success: result)
         }
     }
 }
 
 @MainActor
-final class AppDelegate: NSObject, UIApplicationDelegate, ObservableObject {
+final class AppDelegate: NSObject, UIApplicationDelegate, ObservableObject, UNUserNotificationCenterDelegate {
     static let backgroundRefreshTaskID = "io.github.inazumimakoto.OurHours.refresh"
+    static let backgroundProcessingTaskID = "io.github.inazumimakoto.OurHours.processing"
+    private static var mediaTaskID: String { Bundle.main.bundleIdentifier! + ".mediaUpload.current" }
+    private var continuedRequestPending = false
     @Published private(set) var appModel: AppModel?
     private var liveAppModel: AppModel?
+    private var backgroundSchedulingTask: Task<Void, Never>?
+
+    var backgroundTasksEnabled: Bool {
+        liveAppModel?.snapshot.isPaired == true && liveAppModel?.isAutoRecordingEnabled == true
+    }
     private var protectedDataObserver: (any NSObjectProtocol)?
     #if DEBUG
     private var activePreviewHandle: DebugPreviewHandle?
@@ -136,6 +157,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate, ObservableObject {
             return true
         }
         #endif
+        UNUserNotificationCenter.current().delegate = self
         let engine = OurHoursBLEEngine(enableStateRestoration: true)
         // A fresh install has no managers to restore. Allow its first prompt to follow the notice.
         if CBManager.authorization != .notDetermined {
@@ -143,11 +165,8 @@ final class AppDelegate: NSObject, UIApplicationDelegate, ObservableObject {
         }
         let model = AppModel(engine: engine)
         model.locationMonitor.startIfAuthorized()
-        if options?[.location] != nil {
-            model.handleBackgroundLocationLaunch()
-        }
-        appModel = model
         liveAppModel = model
+        appModel = model
         ShareSceneDelegate.appModel = model
         protectedDataObserver = NotificationCenter.default.addObserver(
             forName: UIApplication.protectedDataDidBecomeAvailableNotification,
@@ -156,54 +175,136 @@ final class AppDelegate: NSObject, UIApplicationDelegate, ObservableObject {
         ) { [weak self] _ in
             Task { @MainActor [weak self] in
                 self?.liveAppModel?.handleProtectedDataAvailable()
+                self?.scheduleBackgroundTasks()
             }
         }
         BGTaskScheduler.shared.register(
             forTaskWithIdentifier: Self.backgroundRefreshTaskID,
             using: nil
-        ) { [weak self] task in
+        ) { @Sendable [weak self] task in
             guard let refreshTask = task as? BGAppRefreshTask else {
                 task.setTaskCompleted(success: false)
                 return
             }
-            let coordinator = BackgroundRefreshCoordinator(task: refreshTask)
-            refreshTask.expirationHandler = {
-                coordinator.expire()
-            }
-            Task { @MainActor [weak self] in
-                guard let self else {
-                    coordinator.complete(success: false)
-                    return
-                }
-                self.scheduleBackgroundAppRefresh()
-                let work = Task { @MainActor [weak self] in
-                    let success = await self?.liveAppModel?.handleBackgroundAppRefresh() ?? false
-                    coordinator.complete(success: success)
-                }
-                coordinator.attachWork(work)
+            Self.runBackgroundTask(refreshTask) { [weak self] in
+                self?.scheduleBackgroundTasks()
+                return await self?.liveAppModel?.handleBackgroundAppRefresh() ?? false
             }
         }
-        scheduleBackgroundAppRefresh()
+        BGTaskScheduler.shared.register(
+            forTaskWithIdentifier: Self.backgroundProcessingTaskID,
+            using: nil
+        ) { @Sendable [weak self] task in
+            guard let processingTask = task as? BGProcessingTask else {
+                task.setTaskCompleted(success: false)
+                return
+            }
+            Self.runBackgroundTask(processingTask) { [weak self] in
+                self?.scheduleBackgroundTasks()
+                return await self?.liveAppModel?.handleBackgroundProcessing() ?? false
+            }
+        }
+        BGTaskScheduler.shared.register(forTaskWithIdentifier: Self.mediaTaskID, using: nil) { @Sendable [weak self] task in
+            guard let continued = task as? BGContinuedProcessingTask else {
+                task.setTaskCompleted(success: false)
+                return
+            }
+            Self.runBackgroundTask(task, cleanup: { [weak self] in self?.continuedRequestPending = false }) { [weak self] in
+                guard let self, let model = liveAppModel else { return false }
+                defer {
+                    model.continuedUploadTask = nil
+                }
+                model.continuedUploadTask = continued
+                continued.progress.totalUnitCount = 1000
+                let finished = await model.processContinuedMedia()
+                if finished {
+                    continued.progress.completedUnitCount = continued.progress.totalUnitCount
+                }
+                return finished
+            }
+        }
+        model.requestContinuedUpload = { [weak self] in self?.submitMediaUpload() }
+        model.resumeMediaImports()
+        scheduleBackgroundTasks()
         application.registerForRemoteNotifications()
         return true
+    }
+
+    private func submitMediaUpload() {
+        guard !continuedRequestPending, UIApplication.shared.applicationState == .active else { return }
+        let request = BGContinuedProcessingTaskRequest(identifier: Self.mediaTaskID, title: OHText("思い出の取り込みと送信", "匯入並傳送回憶"), subtitle: OHText("選択した項目を準備しています", "正在準備所選項目"))
+        request.strategy = .fail
+        do {
+            try BGTaskScheduler.shared.submit(request)
+            continuedRequestPending = true
+        } catch {
+            scheduleBackgroundProcessing()
+        }
     }
 
     func handleForegroundActivation() {
         liveAppModel?.handleForegroundActivation()
     }
 
-    func scheduleBackgroundAppRefresh() {
+    func handleForegroundDeactivation() {
+        liveAppModel?.handleForegroundDeactivation()
+    }
+
+    private nonisolated static func runBackgroundTask(
+        _ task: BGTask,
+        cleanup: @escaping @MainActor @Sendable () -> Void = {},
+        work: @escaping @MainActor @Sendable () async -> Bool
+    ) {
+        let coordinator = BackgroundTaskCoordinator(task: task)
+        task.expirationHandler = { [weak coordinator] in coordinator?.expire() }
+        let workTask = Task { @MainActor in
+            defer { cleanup() }
+            guard !Task.isCancelled else {
+                coordinator.complete(success: false)
+                return
+            }
+            let success = await work()
+            coordinator.complete(success: success && !Task.isCancelled)
+        }
+        coordinator.attachWork(workTask)
+    }
+
+    func scheduleBackgroundTasks() {
         #if DEBUG
         if ScreenshotScene.current != nil { return }
         #endif
-        guard let model = liveAppModel,
-              model.snapshot.isPaired,
-              model.isAutoRecordingEnabled else {
+        backgroundSchedulingTask?.cancel()
+        let needsUpload = liveAppModel?.hasPendingMediaUploads == true || liveAppModel?.hasPendingMediaImports == true
+        guard backgroundTasksEnabled || needsUpload else {
             BGTaskScheduler.shared.cancel(taskRequestWithIdentifier: Self.backgroundRefreshTaskID)
+            BGTaskScheduler.shared.cancel(taskRequestWithIdentifier: Self.backgroundProcessingTaskID)
             return
         }
+
+        backgroundSchedulingTask = Task { [weak self] in
+            let pending = await BGTaskScheduler.shared.pendingTaskRequests()
+            guard let self, !Task.isCancelled else { return }
+            // Repeated scene transitions should not postpone an existing request.
+            if backgroundTasksEnabled && !pending.contains(where: { $0.identifier == Self.backgroundRefreshTaskID }) {
+                scheduleBackgroundAppRefresh()
+            }
+            if !pending.contains(where: { $0.identifier == Self.backgroundProcessingTaskID }) {
+                scheduleBackgroundProcessing()
+            }
+        }
+    }
+
+    private func scheduleBackgroundAppRefresh() {
         let request = BGAppRefreshTaskRequest(identifier: Self.backgroundRefreshTaskID)
-        request.earliestBeginDate = Date(timeIntervalSinceNow: 30 * 60)
+        request.earliestBeginDate = Date(timeIntervalSinceNow: 4 * 60 * 60)
+        try? BGTaskScheduler.shared.submit(request)
+    }
+
+    private func scheduleBackgroundProcessing() {
+        let request = BGProcessingTaskRequest(identifier: Self.backgroundProcessingTaskID)
+        request.requiresExternalPower = true
+        request.requiresNetworkConnectivity = true
+        request.earliestBeginDate = Date(timeIntervalSinceNow: 60 * 60)
         try? BGTaskScheduler.shared.submit(request)
     }
 
@@ -237,23 +338,48 @@ final class AppDelegate: NSObject, UIApplicationDelegate, ObservableObject {
             return
         }
         var finished = false
+        var timeout: Task<Void, Never>?
         let finish: @MainActor (UIBackgroundFetchResult) -> Void = { result in
             guard !finished else { return }
             finished = true
+            timeout?.cancel()
             completionHandler(result)
         }
-        let timeout = Task { @MainActor in
+        let workTask = Task { @MainActor in
+            let result = await liveAppModel?.handleRemoteCloudKitPush() ?? .noData
+            finish(result)
+        }
+        timeout = Task { @MainActor in
             do {
                 try await Task.sleep(for: .seconds(25))
             } catch {
                 return
             }
+            workTask.cancel()
             finish(.failed)
         }
-        Task { @MainActor in
-            let result = await liveAppModel?.handleRemoteCloudKitPush() ?? .noData
-            timeout.cancel()
-            finish(result)
+    }
+
+    nonisolated func userNotificationCenter(
+        _ center: UNUserNotificationCenter,
+        willPresent notification: UNNotification
+    ) async -> UNNotificationPresentationOptions {
+        let route = notification.request.content.userInfo["ourhoursRoute"] as? String
+        if route == "missions" {
+            return []
+        }
+        return [.banner, .sound]
+    }
+
+    nonisolated func userNotificationCenter(
+        _ center: UNUserNotificationCenter,
+        didReceive response: UNNotificationResponse
+    ) async {
+        let route = response.notification.request.content.userInfo["ourhoursRoute"] as? String
+        if route == "missions" {
+            await MainActor.run {
+                self.liveAppModel?.pendingRouteToMissions = true
+            }
         }
     }
 

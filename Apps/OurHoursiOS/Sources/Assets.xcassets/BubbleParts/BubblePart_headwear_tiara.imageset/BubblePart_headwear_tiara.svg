@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="184.32" height="184.32" viewBox="0 0 184.32 184.32">
+  <defs>
+    <linearGradient id="trSilv" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="60%" stop-color="#DCE6F7"/>
+      <stop offset="100%" stop-color="#AEBFE0"/>
+    </linearGradient>
+  </defs>
+  <g transform="translate(28.16, 28.16)">
+    <path d="M 38 18 Q 64 9 90 18" fill="none" stroke="#8599BF" stroke-width="4.2" stroke-linecap="round"/>
+    <path d="M 38 18 Q 64 9 90 18" fill="none" stroke="url(#trSilv)" stroke-width="2.4" stroke-linecap="round"/>
+    <path d="M 44 16 C 46 6, 52 1, 56 10 C 59 1, 62 -6, 64 -6 C 66 -6, 69 1, 72 10 C 76 1, 82 6, 84 16" fill="none" stroke="#8599BF" stroke-width="4.0" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M 44 16 C 46 6, 52 1, 56 10 C 59 1, 62 -6, 64 -6 C 66 -6, 69 1, 72 10 C 76 1, 82 6, 84 16" fill="none" stroke="#FFFFFF" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M 64.00 9.35 C 61.91 7.77, 59.25 5.85, 59.25 3.58 C 59.25 1.65, 63.24 1.48, 64.00 4.28 C 64.76 1.48, 68.75 1.65, 68.75 3.58 C 68.75 5.85, 66.09 7.77, 64.00 9.35 Z" fill="#FF7FB2" stroke="#FFFFFF" stroke-width="1.2" stroke-linejoin="round"/>
+    <circle cx="51" cy="6.5" r="2.6" fill="#9EE2FF" stroke="#FFFFFF" stroke-width="1.1"/>
+    <circle cx="77" cy="6.5" r="2.6" fill="#9EE2FF" stroke="#FFFFFF" stroke-width="1.1"/>
+    <circle cx="64" cy="-6.5" r="2.5" fill="#FFFFFF" stroke="#8599BF" stroke-width="1.1"/>
+  </g>
+</svg>

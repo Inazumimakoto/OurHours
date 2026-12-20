@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="184.32" height="184.32" viewBox="0 0 184.32 184.32">
+  <defs>
+    <linearGradient id="btGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FF8DA1"/>
+      <stop offset="55%" stop-color="#FA5E7B"/>
+      <stop offset="100%" stop-color="#DF3D5E"/>
+    </linearGradient>
+    <linearGradient id="btKnot" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFB6C4"/>
+      <stop offset="100%" stop-color="#F55B7A"/>
+    </linearGradient>
+  </defs>
+  <g transform="translate(28.16, 28.16)">
+    <path d="M 38 106 Q 64 115 90 106" fill="none" stroke="#B83652" stroke-width="2.4" stroke-linecap="round" stroke-opacity="0.72"/>
+    <path d="M 60 111 C 52 103, 41 101, 40 110 C 39 119, 49 124, 60 116 Z" fill="url(#btGrad)" stroke="#A62B47" stroke-width="2.0" stroke-linejoin="round"/>
+    <path d="M 68 111 C 76 103, 87 101, 88 110 C 89 119, 79 124, 68 116 Z" fill="url(#btGrad)" stroke="#A62B47" stroke-width="2.0" stroke-linejoin="round"/>
+    <path d="M 54 111 Q 49 112 46 110" fill="none" stroke="#A62B47" stroke-opacity="0.45" stroke-width="1.5" stroke-linecap="round"/>
+    <path d="M 74 111 Q 79 112 82 110" fill="none" stroke="#A62B47" stroke-opacity="0.45" stroke-width="1.5" stroke-linecap="round"/>
+    <path d="M 45 106 Q 51 105 55 108" fill="none" stroke="#FFFFFF" stroke-opacity="0.55" stroke-width="1.6" stroke-linecap="round"/>
+    <path d="M 83 106 Q 77 105 73 108" fill="none" stroke="#FFFFFF" stroke-opacity="0.55" stroke-width="1.6" stroke-linecap="round"/>
+    <rect x="58.5" y="107.5" width="11" height="11" rx="4.5" fill="url(#btKnot)" stroke="#A62B47" stroke-width="2.0"/>
+  </g>
+</svg>

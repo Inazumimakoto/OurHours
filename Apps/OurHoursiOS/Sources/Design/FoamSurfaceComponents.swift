@@ -75,11 +75,11 @@ enum FoamDurationFormatter {
         let minutes = (total / 60) % 60
         let remSeconds = total % 60
         if hours > 0 {
-            return minutes > 0 ? "\(hours)時間\(minutes)分" : "\(hours)時間"
+            return minutes > 0 ? OHText("\(hours)時間\(minutes)分", "\(hours) 小時 \(minutes) 分鐘") : OHText("\(hours)時間", "\(hours) 小時")
         }
         if minutes > 0 {
-            return remSeconds > 0 && minutes < 5 ? "\(minutes)分\(remSeconds)秒" : "\(minutes)分"
+            return remSeconds > 0 && minutes < 5 ? OHText("\(minutes)分\(remSeconds)秒", "\(minutes) 分 \(remSeconds) 秒") : OHText("\(minutes)分", "\(minutes) 分鐘")
         }
-        return total > 0 ? "\(total)秒" : "0分"
+        return total > 0 ? OHText("\(total)秒", "\(total) 秒") : OHText("0分", "0 分鐘")
     }
 }

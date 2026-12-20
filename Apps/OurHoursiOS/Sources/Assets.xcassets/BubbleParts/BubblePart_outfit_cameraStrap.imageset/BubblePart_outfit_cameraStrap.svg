@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="184.32" height="184.32" viewBox="0 0 184.32 184.32">
+  <defs>
+    <linearGradient id="cmBody" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#4A5168"/>
+      <stop offset="100%" stop-color="#2D3244"/>
+    </linearGradient>
+    <linearGradient id="cmTop" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#F7F9FC"/>
+      <stop offset="100%" stop-color="#D4DCE8"/>
+    </linearGradient>
+    <radialGradient id="cmLens" cx="35%" cy="35%" r="65%">
+      <stop offset="0%" stop-color="#B0EEFF"/>
+      <stop offset="55%" stop-color="#4CA6F5"/>
+      <stop offset="100%" stop-color="#224E96"/>
+    </radialGradient>
+  </defs>
+  <g transform="translate(28.16, 28.16)">
+    <path d="M 27 98 C 46 118, 69 124, 96 105" fill="none" stroke="#7A4B2B" stroke-width="5.2" stroke-linecap="round"/>
+    <path d="M 27 98 C 46 118, 69 124, 96 105" fill="none" stroke="#A66D42" stroke-width="2.6" stroke-linecap="round"/>
+    <g transform="translate(80, 118) rotate(-11)">
+      <rect x="-13" y="-12" width="6" height="3.5" rx="1.5" fill="#F25C69" stroke="#8C232F" stroke-width="1.2"/>
+      <rect x="-4" y="-13" width="9" height="4.5" rx="2.0" fill="url(#cmTop)" stroke="#383E52" stroke-width="1.5"/>
+      <rect x="-15" y="-9.5" width="30" height="20" rx="5.0" fill="url(#cmBody)" stroke="#24293B" stroke-width="2.0"/>
+      <path d="M -15 -4.5 Q -15 -9.5 -10 -9.5 L 10 -9.5 Q 15 -9.5 15 -4.5 L 15 -3.5 L -15 -3.5 Z" fill="url(#cmTop)" stroke="#24293B" stroke-width="1.6"/>
+      <circle cx="9.5" cy="-6.2" r="1.8" fill="#FFE678" stroke="#A67A12" stroke-width="0.9"/>
+      <circle cx="0" cy="2" r="7.4" fill="#E8EEF7" stroke="#24293B" stroke-width="1.7"/>
+      <circle cx="0" cy="2" r="5.3" fill="url(#cmLens)" stroke="#24293B" stroke-width="1.2"/>
+      <circle cx="-1.8" cy="0.2" r="1.6" fill="#FFFFFF" fill-opacity="0.92"/>
+      <circle cx="1.6" cy="3.6" r="0.8" fill="#FFFFFF" fill-opacity="0.72"/>
+    </g>
+  </g>
+</svg>

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="184.32" height="184.32" viewBox="0 0 184.32 184.32">
+  <g transform="translate(28.16, 28.16)">
+    <path d="M 46.00 64.50 Q 46.96 67.54 50.00 68.50 Q 46.96 69.46 46.00 72.50 Q 45.04 69.46 42.00 68.50 Q 45.04 67.54 46.00 64.50 Z" fill="#FFFFFF" stroke="#85D6FF" stroke-width="0.6"/>
+    <ellipse cx="40.5" cy="70.5" rx="1.8" ry="2.5" fill="#8CE6FF" fill-opacity="0.88" stroke="#FFFFFF" stroke-width="0.7"/>
+    <ellipse cx="50.5" cy="71.2" rx="1.5" ry="2.0" fill="#FFB8DE" fill-opacity="0.88" stroke="#FFFFFF" stroke-width="0.7"/>
+    <path d="M 81.00 64.50 Q 81.96 67.54 85.00 68.50 Q 81.96 69.46 81.00 72.50 Q 80.04 69.46 77.00 68.50 Q 80.04 67.54 81.00 64.50 Z" fill="#FFFFFF" stroke="#85D6FF" stroke-width="0.6"/>
+    <ellipse cx="76.5" cy="71.2" rx="1.5" ry="2.0" fill="#FFB8DE" fill-opacity="0.88" stroke="#FFFFFF" stroke-width="0.7"/>
+    <ellipse cx="86.5" cy="70.5" rx="1.8" ry="2.5" fill="#8CE6FF" fill-opacity="0.88" stroke="#FFFFFF" stroke-width="0.7"/>
+  </g>
+</svg>

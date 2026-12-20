@@ -1,5 +1,4 @@
 import OurHoursCore
-import PhotosUI
 import SwiftUI
 
 private enum GalleryFilter: CaseIterable, Identifiable {
@@ -12,10 +11,10 @@ private enum GalleryFilter: CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .all: "すべて"
-        case .photos: "写真"
-        case .videos: "動画"
-        case .noLocation: "場所なし"
+        case .all: OHText("すべて", "全部")
+        case .photos: OHText("写真", "照片")
+        case .videos: OHText("動画", "影片")
+        case .noLocation: OHText("場所なし", "無地點")
         }
     }
 
@@ -50,21 +49,14 @@ struct MemoriesGalleryView: View {
     let onOpenDayDate: (Date) -> Void
 
     @State private var filter: GalleryFilter = .all
-    @State private var pickerItems: [PhotosPickerItem] = []
-    @State private var isImporting = false
     @State private var viewerRoute: GalleryViewerRoute?
     @State private var editingLocationPhoto: DayPhotoAttachment?
+    @State private var editingTagsPhoto: DayPhotoAttachment?
     @State private var selectedPlanRoute: PlanDetailRoute?
     @State private var selectedDayKeyFilter: String? = nil
+    @State private var selectedTagFilter: String? = nil
     @State private var pendingMapCoordinateAfterPlan: GeoCoordinate?
-    @State private var scrollAnchorY: CGFloat = 0
-    @State private var lastScrollDirectionDown: Bool? = nil
-
-    private struct GalleryScrollMetrics: Equatable {
-        let offsetY: CGFloat
-        let contentHeight: CGFloat
-        let visibleHeight: CGFloat
-    }
+    @State private var paywallTrigger: PlusPaywallTrigger?
 
     private var allItems: [DayPhotoAttachment] {
         model.allMediaAttachments
@@ -72,16 +64,32 @@ struct MemoriesGalleryView: View {
 
     private var dayScopedItems: [DayPhotoAttachment] {
         guard let selectedDayKeyFilter else { return allItems }
-        return allItems.filter { $0.dayKey == selectedDayKeyFilter }
+        return model.photos(forDayKey: selectedDayKeyFilter)
+    }
+
+    private var availableTags: [(tag: String, count: Int)] {
+        var counts: [String: Int] = [:]
+        for item in dayScopedItems {
+            for tag in item.tags {
+                counts[tag, default: 0] += 1
+            }
+        }
+        return counts.map { (tag: $0.key, count: $0.value) }
+            .sorted { lhs, rhs in
+                if lhs.count != rhs.count { return lhs.count > rhs.count }
+                return lhs.tag.localizedStandardCompare(rhs.tag) == .orderedAscending
+            }
     }
 
     private var filteredItems: [DayPhotoAttachment] {
-        switch filter {
+        let base: [DayPhotoAttachment] = switch filter {
         case .all: dayScopedItems
         case .photos: dayScopedItems.filter { $0.mediaKind == .photo }
         case .videos: dayScopedItems.filter { $0.mediaKind == .video }
         case .noLocation: dayScopedItems.filter { $0.coordinate == nil }
         }
+        guard let selectedTagFilter else { return base }
+        return base.filter { $0.tags.contains(selectedTagFilter) }
     }
 
     private var monthSections: [GalleryMonthSection] {
@@ -115,31 +123,53 @@ struct MemoriesGalleryView: View {
     var body: some View {
         let items = filteredItems
         let plans = model.allPlanEvents
-        let importing = isImporting
+        let importing = model.mediaImportProgress != nil
 
         VStack(spacing: 10) {
             VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 8) {
-                    Text("アルバム")
+                    Text(OHText("アルバム", "相簿"))
                         .font(FoamFont.bold(22, relativeTo: .title2))
                         .foregroundStyle(FoamTheme.ink)
-                    Text("\(items.count)件")
+                    Text(OHText("\(items.count)件", "\(items.count) 項"))
                         .font(FoamFont.bold(12, relativeTo: .caption))
                         .foregroundStyle(FoamTheme.warmAccent)
                         .padding(.horizontal, 10)
                         .padding(.vertical, 4)
                         .background(Color.white.opacity(0.84), in: Capsule())
 
+                    if !model.isPlusActive {
+                        let used = model.currentAlbumPhotoCount
+                        let limit = PlusFeatureLimits.freePhotoLimit
+                        let nearLimit = used >= limit - 20
+                        Button {
+                            paywallTrigger = .photoLimit
+                        } label: {
+                            HStack(spacing: 3) {
+                                Image(systemName: nearLimit ? "lock.fill" : "photo.stack")
+                                    .font(.system(size: 10, weight: .bold))
+                                Text(OHText("写真 \(used)/\(limit)", "照片 \(used)/\(limit)"))
+                                    .font(.system(size: 11, weight: .bold).monospacedDigit())
+                            }
+                            .foregroundStyle(nearLimit ? Color.white : FoamTheme.ink.opacity(0.76))
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 4)
+                            .background(
+                                nearLimit ? AnyShapeStyle(FoamTheme.warmAccent) : AnyShapeStyle(Color.white.opacity(0.76)),
+                                in: Capsule()
+                            )
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(OHText("無料の写真枠 \(limit)枚中 \(used)枚使用。クリックして OurHours Plus を確認", "免費照片額度共 \(limit) 張，已使用 \(used) 張。點一下查看 OurHours Plus"))
+                    }
+
                     Spacer(minLength: 4)
 
-                    PhotosPicker(
-                        selection: $pickerItems,
-                        matching: .any(of: [.images, .videos])
-                    ) {
+                    MediaPickerButton(destination: .init(dayKey: selectedDayKeyFilter), onLimit: { paywallTrigger = $0 }) {
                         HStack(spacing: 4) {
                             Image(systemName: "plus")
                                 .font(.system(size: 11.5, weight: .bold))
-                            Text("追加")
+                            Text(OHText("追加", "新增"))
                                 .font(FoamFont.bold(12, relativeTo: .caption))
                         }
                         .foregroundStyle(.white)
@@ -153,6 +183,9 @@ struct MemoriesGalleryView: View {
 
                 if !allItems.isEmpty {
                     filterChipsRow
+                    if !availableTags.isEmpty {
+                        tagFilterRow
+                    }
                 }
 
                 if let selectedDayKeyFilter {
@@ -160,7 +193,7 @@ struct MemoriesGalleryView: View {
                         Image(systemName: "calendar")
                             .font(.system(size: 11, weight: .bold))
                             .foregroundStyle(FoamTheme.warmAccent)
-                        Text("\(MemoryMapPinBuilder.formattedDayTitle(selectedDayKeyFilter))の写真・動画のみ")
+                        Text(OHText("\(MemoryMapPinBuilder.formattedDayTitle(selectedDayKeyFilter))の写真・動画のみ", "只顯示 \(MemoryMapPinBuilder.formattedDayTitle(selectedDayKeyFilter)) 的照片與影片"))
                             .font(FoamFont.bold(12, relativeTo: .caption))
                             .foregroundStyle(FoamTheme.ink)
                         Button {
@@ -173,7 +206,7 @@ struct MemoriesGalleryView: View {
                                 .foregroundStyle(FoamTheme.ink.opacity(0.45))
                         }
                         .buttonStyle(.plain)
-                        .accessibilityLabel("日付の絞り込みを解除")
+                        .accessibilityLabel(OHText("日付の絞り込みを解除", "清除日期篩選條件"))
                     }
                     .padding(.horizontal, 11)
                     .padding(.vertical, 5)
@@ -183,6 +216,7 @@ struct MemoriesGalleryView: View {
                     }
                 }
 
+                PhotoLibraryExportButton(photos: allItems, partnersOnly: true)
                 MediaTransferProgressBanner()
             }
             .padding(.horizontal, 16)
@@ -195,8 +229,8 @@ struct MemoriesGalleryView: View {
                 }
                 Spacer(minLength: 0)
                 emptyStateCard(
-                    title: "まだ写真や動画がありません",
-                    message: "アルバムから選ぶか、カレンダーの日別の思い出から写真・動画を追加できます。",
+                    title: OHText("まだ写真や動画がありません", "還沒有照片或影片"),
+                    message: OHText("アルバムから選ぶか、カレンダーの日別の思い出から写真・動画を追加できます。", "可以從相簿中選取照片與影片，也可以在行事曆中開啟當天的回憶來新增。"),
                     showsPicker: true
                 )
                 .padding(.horizontal, 18)
@@ -208,8 +242,8 @@ struct MemoriesGalleryView: View {
                 }
                 Spacer(minLength: 0)
                 emptyStateCard(
-                    title: "この条件の写真・動画はありません",
-                    message: "フィルタを「すべて」に戻すと、保存済みの思い出を見られます。",
+                    title: OHText("この条件の写真・動画はありません", "沒有符合條件的照片或影片"),
+                    message: OHText("フィルタを「すべて」に戻すと、保存済みの思い出を見られます。", "將篩選條件改回「全部」，就能看到已儲存的回憶。"),
                     showsPicker: false
                 )
                 .padding(.horizontal, 18)
@@ -227,7 +261,7 @@ struct MemoriesGalleryView: View {
                                     Text(section.title)
                                         .font(FoamFont.bold(16, relativeTo: .headline))
                                         .foregroundStyle(FoamTheme.ink)
-                                    Text("\(section.items.count)件")
+                                    Text(OHText("\(section.items.count)件", "\(section.items.count) 項"))
                                         .font(FoamFont.bold(11.5, relativeTo: .caption))
                                         .foregroundStyle(FoamTheme.ink.opacity(0.55))
                                 }
@@ -245,15 +279,10 @@ struct MemoriesGalleryView: View {
                     .padding(.top, 4)
                     .padding(.bottom, 108)
                 }
-                .onScrollGeometryChange(for: GalleryScrollMetrics.self) { geo in
-                    GalleryScrollMetrics(
-                        offsetY: geo.contentOffset.y + geo.contentInsets.top,
-                        contentHeight: geo.contentSize.height,
-                        visibleHeight: geo.containerSize.height
-                    )
-                } action: { oldValue, newValue in
-                    handleScrollMetricsChange(oldValue, newValue)
+                .refreshable {
+                    await model.refreshPairSyncFromUserPull()
                 }
+                .tabBarScrollCollapse(isCollapsed: $isTabBarCollapsed)
             }
         }
         .onChange(of: filter) { _, _ in
@@ -262,19 +291,17 @@ struct MemoriesGalleryView: View {
         .onChange(of: selectedDayKeyFilter) { _, _ in
             expandTabBar()
         }
+        .onChange(of: selectedTagFilter) { _, _ in
+            expandTabBar()
+        }
+        .onChange(of: availableTags.map(\.tag)) { _, tags in
+            if let selectedTagFilter, !tags.contains(selectedTagFilter) {
+                self.selectedTagFilter = nil
+            }
+        }
         .onChange(of: items.isEmpty) { _, isEmpty in
             if isEmpty {
                 expandTabBar()
-            }
-        }
-        .onChange(of: pickerItems) { _, picked in
-            guard !picked.isEmpty else { return }
-            let itemsToImport = picked
-            pickerItems = []
-            Task {
-                isImporting = true
-                defer { isImporting = false }
-                await importPickedMediaItems(itemsToImport, dayKey: selectedDayKeyFilter, model: model)
             }
         }
         .fullScreenCover(item: $viewerRoute) { route in
@@ -288,14 +315,14 @@ struct MemoriesGalleryView: View {
         }
         .sheet(item: $editingLocationPhoto) { photo in
             PlaceTagPickerSheet(
-                title: photo.coordinate == nil ? "場所を検索してつける" : "店舗・位置を調整",
+                title: photo.coordinate == nil ? OHText("場所を検索してつける", "搜尋並加入地點") : OHText("店舗・位置を調整", "調整店家或位置"),
                 photosOnDay: model.photos(forDayKey: photo.dayKey),
                 existingPlaceTagsOnDay: model.placeTags(forDayKey: photo.dayKey),
                 requiresCoordinate: true,
                 allowsMediaAttachment: false,
                 initialCoordinate: photo.coordinate,
                 initialName: photo.locationName,
-                submitButtonTitle: "保存"
+                submitButtonTitle: OHText("保存", "儲存")
             ) { result in
                 model.updateDayPhotoLocation(
                     id: photo.id,
@@ -304,6 +331,9 @@ struct MemoriesGalleryView: View {
                     placeTagID: result.selectedExistingPlaceTagID
                 )
             }
+        }
+        .sheet(item: $editingTagsPhoto) { photo in
+            PhotoTagEditorSheet(photoID: photo.id)
         }
         .fullScreenCover(item: $selectedPlanRoute, onDismiss: {
             if let coord = pendingMapCoordinateAfterPlan {
@@ -318,6 +348,7 @@ struct MemoriesGalleryView: View {
                 }
             )
         }
+        .plusPaywallCover(item: $paywallTrigger)
     }
 
     @ViewBuilder
@@ -325,10 +356,10 @@ struct MemoriesGalleryView: View {
         let todayKey = EncounterCalendarAggregator.dayKey(for: .now)
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Text("旅行・イベント")
+                Text(OHText("旅行・イベント", "旅行與活動"))
                     .font(FoamFont.bold(16, relativeTo: .headline))
                     .foregroundStyle(FoamTheme.ink)
-                Text("\(plans.count)件")
+                Text(OHText("\(plans.count)件", "\(plans.count) 項"))
                     .font(FoamFont.bold(11.5, relativeTo: .caption))
                     .foregroundStyle(FoamTheme.ink.opacity(0.55))
                 Spacer()
@@ -355,12 +386,12 @@ struct MemoriesGalleryView: View {
         let badgeLabel: String = switch status {
         case .upcoming:
             if let days = plan.daysUntilStart(asOfDayKey: todayKey) {
-                days <= 1 ? "明日" : "あと\(days)日"
+                days <= 1 ? OHText("明日", "明天") : OHText("あと\(days)日", "還有 \(days) 天")
             } else {
-                "予定"
+                OHText("予定", "行程")
             }
-        case .ongoing: "開催中"
-        case .past: "\(media.count)枚"
+        case .ongoing: OHText("開催中", "進行中")
+        case .past: OHText("\(media.count)枚", "\(media.count) 項")
         }
 
         Button {
@@ -473,6 +504,63 @@ struct MemoriesGalleryView: View {
         }
     }
 
+    private var tagFilterRow: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 6) {
+                Button {
+                    withAnimation(reduceMotion ? nil : .spring(response: 0.28, dampingFraction: 0.78)) {
+                        selectedTagFilter = nil
+                    }
+                } label: {
+                    HStack(spacing: 4) {
+                        Image(systemName: "tag.fill")
+                            .font(.system(size: 10.5, weight: .bold))
+                        Text(OHText("すべて", "全部"))
+                            .font(FoamFont.bold(11.5, relativeTo: .caption))
+                    }
+                    .foregroundStyle(selectedTagFilter == nil ? .white : FoamTheme.ink.opacity(0.78))
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 5)
+                    .background(
+                        Capsule()
+                            .fill(selectedTagFilter == nil ? FoamTheme.warmAccent : Color.white.opacity(0.84))
+                            .overlay {
+                                if selectedTagFilter != nil {
+                                    Capsule().strokeBorder(Color.white, lineWidth: 1)
+                                }
+                            }
+                    )
+                }
+                .buttonStyle(.plain)
+
+                ForEach(availableTags, id: \.tag) { entry in
+                    let isSelected = selectedTagFilter == entry.tag
+                    Button {
+                        withAnimation(reduceMotion ? nil : .spring(response: 0.28, dampingFraction: 0.78)) {
+                            selectedTagFilter = isSelected ? nil : entry.tag
+                        }
+                    } label: {
+                        Text("#\(entry.tag) (\(entry.count))")
+                            .font(FoamFont.bold(11.5, relativeTo: .caption))
+                            .foregroundStyle(isSelected ? .white : FoamTheme.ink.opacity(0.80))
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 5)
+                            .background(
+                                Capsule()
+                                    .fill(isSelected ? FoamTheme.warmAccent : Color.white.opacity(0.84))
+                                    .overlay {
+                                        if !isSelected {
+                                            Capsule().strokeBorder(Color.white, lineWidth: 1)
+                                        }
+                                    }
+                            )
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        }
+    }
+
     @ViewBuilder
     private func galleryTile(item: DayPhotoAttachment, orderedIDs: [UUID]) -> some View {
         Button {
@@ -495,6 +583,19 @@ struct MemoriesGalleryView: View {
                     }
                 }
                 .clipped()
+                .overlay(alignment: .topLeading) {
+                    if let firstTag = item.tags.first {
+                        let extra = item.tags.count > 1 ? " +\(item.tags.count - 1)" : ""
+                        Text("#\(firstTag)\(extra)")
+                            .font(.system(size: 9.5, weight: .bold))
+                            .foregroundStyle(.white)
+                            .lineLimit(1)
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 2.5)
+                            .background(Color.black.opacity(0.56), in: Capsule())
+                            .padding(5)
+                    }
+                }
                 .overlay(alignment: .topTrailing) {
                     if model.isMediaUploading(id: item.id) {
                         ProgressView()
@@ -534,64 +635,61 @@ struct MemoriesGalleryView: View {
                 .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(item.locationName ?? (item.mediaKind == .video ? "動画" : "写真"))
+        .accessibilityLabel(item.locationName ?? (item.mediaKind == .video ? OHText("動画", "影片") : OHText("写真", "照片")))
         .contextMenu {
+            Button {
+                editingTagsPhoto = item
+            } label: {
+                Label(OHText("タグを編集", "編輯標籤"), systemImage: "tag")
+            }
             Button {
                 editingLocationPhoto = item
             } label: {
-                Label(item.coordinate == nil ? "場所を検索してつける" : "店舗・位置を調整", systemImage: "mappin.and.ellipse")
+                Label(item.coordinate == nil ? OHText("場所を検索してつける", "搜尋並加入地點") : OHText("店舗・位置を調整", "調整店家或位置"), systemImage: "mappin.and.ellipse")
             }
             Button {
                 withAnimation(reduceMotion ? nil : .spring(response: 0.28, dampingFraction: 0.78)) {
                     selectedDayKeyFilter = item.dayKey
                 }
             } label: {
-                Label("\(MemoryMapPinBuilder.formattedDayTitle(item.dayKey))の写真だけ見る", systemImage: "calendar")
+                Label(OHText("\(MemoryMapPinBuilder.formattedDayTitle(item.dayKey))の写真だけ見る", "只看 \(MemoryMapPinBuilder.formattedDayTitle(item.dayKey)) 的照片與影片"), systemImage: "calendar")
             }
             if let coord = item.coordinate {
                 Button {
                     onFocusMapCoordinate(coord)
                 } label: {
-                    Label("地図で見る", systemImage: "map.fill")
+                    Label(OHText("地図で見る", "在地圖上查看"), systemImage: "map.fill")
                 }
             }
             if !model.allPlanEvents.isEmpty {
-                let matchedPlan = model.effectivePlan(for: item)
                 Menu {
                     ForEach(model.allPlanEvents) { plan in
+                        let linked = !PairPlanAlbumResolver.mediaAttachments(for: plan, in: [item], pairID: item.pairID).isEmpty
                         Button {
-                            model.assignMedia(id: item.id, toPlanID: plan.id)
+                            model.setPlanLinked(id: item.id, planID: plan.id, linked: !linked)
                         } label: {
-                            if matchedPlan?.id == plan.id {
+                            if linked {
                                 Label(plan.title, systemImage: "checkmark")
                             } else {
                                 Text(plan.title)
                             }
                         }
                     }
-                    if let matchedPlan {
-                        Divider()
-                        Button {
-                            model.excludeMedia(id: item.id, fromPlanID: matchedPlan.id)
-                        } label: {
-                            Label("アルバムから外す", systemImage: "folder.badge.minus")
-                        }
-                    }
                 } label: {
-                    Label("旅行・イベントアルバム", systemImage: "folder")
+                    Label(OHText("旅行・イベントアルバム", "旅行與活動相簿"), systemImage: "folder")
                 }
             }
             Button(role: .destructive) {
                 model.deleteDayPhoto(id: item.id)
             } label: {
-                Label("削除", systemImage: "trash")
+                Label(OHText("削除", "刪除"), systemImage: "trash")
             }
         }
     }
 
     @ViewBuilder
     private func emptyStateCard(title: String, message: String, showsPicker: Bool) -> some View {
-        let importing = isImporting
+        let importing = model.mediaImportProgress != nil
         VStack(spacing: 12) {
             Image(systemName: showsPicker ? "photo.on.rectangle.angled" : "line.3.horizontal.decrease.circle")
                 .font(.system(size: 32, weight: .semibold))
@@ -605,11 +703,8 @@ struct MemoriesGalleryView: View {
                 .multilineTextAlignment(.center)
                 .lineSpacing(3)
             if showsPicker {
-                PhotosPicker(
-                    selection: $pickerItems,
-                    matching: .any(of: [.images, .videos])
-                ) {
-                    Label("写真・動画を追加", systemImage: "plus")
+                MediaPickerButton(destination: .init(dayKey: selectedDayKeyFilter), onLimit: { paywallTrigger = $0 }) {
+                    Label(OHText("写真・動画を追加", "新增照片與影片"), systemImage: "plus")
                         .font(FoamFont.bold(14, relativeTo: .subheadline))
                         .foregroundStyle(.white)
                         .padding(.horizontal, 16)
@@ -618,9 +713,10 @@ struct MemoriesGalleryView: View {
                 }
                 .disabled(importing)
             } else {
-                Button("すべて表示") {
+                Button(OHText("すべて表示", "顯示全部")) {
                     filter = .all
                     selectedDayKeyFilter = nil
+                    selectedTagFilter = nil
                 }
                 .buttonStyle(FoamCardActionStyle(fullWidth: false))
             }
@@ -641,45 +737,13 @@ struct MemoriesGalleryView: View {
         .padding(.bottom, 96)
     }
 
-    private func handleScrollMetricsChange(_ old: GalleryScrollMetrics, _ new: GalleryScrollMetrics) {
-        if new.contentHeight <= new.visibleHeight + 60 || new.offsetY <= 16 {
-            scrollAnchorY = new.offsetY
-            lastScrollDirectionDown = nil
-            expandTabBar()
-            return
-        }
-        // Ignore bottom overscroll bounce so dragging back up at the bottom edge does not jitter.
-        if new.offsetY + new.visibleHeight >= new.contentHeight - 8 {
-            return
-        }
-        let delta = new.offsetY - old.offsetY
-        guard abs(delta) >= 0.5 else { return }
-        let movingDown = delta > 0
-        if lastScrollDirectionDown != movingDown {
-            lastScrollDirectionDown = movingDown
-            scrollAnchorY = old.offsetY
-        }
-        if movingDown {
-            if new.offsetY > 40 && (new.offsetY - scrollAnchorY) > 28 && !isTabBarCollapsed {
-                setTabBarCollapsed(true)
-            }
-        } else if (scrollAnchorY - new.offsetY) > 18 && isTabBarCollapsed {
-            setTabBarCollapsed(false)
-        }
-    }
-
     private func expandTabBar() {
-        if isTabBarCollapsed {
-            setTabBarCollapsed(false)
-        }
-    }
-
-    private func setTabBarCollapsed(_ collapsed: Bool) {
+        guard isTabBarCollapsed else { return }
         if reduceMotion {
-            isTabBarCollapsed = collapsed
+            isTabBarCollapsed = false
         } else {
             withAnimation(.spring(response: 0.34, dampingFraction: 0.84)) {
-                isTabBarCollapsed = collapsed
+                isTabBarCollapsed = false
             }
         }
     }

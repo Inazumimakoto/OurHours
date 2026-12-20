@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="184.32" height="184.32" viewBox="0 0 184.32 184.32">
+  <defs>
+    <linearGradient id="dogOut" x1="20%" y1="0%" x2="80%" y2="100%">
+      <stop offset="0%" stop-color="#ECC69D"/>
+      <stop offset="55%" stop-color="#D39D6E"/>
+      <stop offset="100%" stop-color="#B67C4E"/>
+    </linearGradient>
+  </defs>
+  <g transform="translate(28.16, 28.16)">
+    <g>
+      <path d="M 27 28 C 16 27, 8 36, 4 50 C 0 64, 3 77, 12 79 C 21 81, 27 72, 27 59 C 27 48, 28 38, 31 32 Z" fill="url(#dogOut)" stroke="#7A5236" stroke-width="2.2" stroke-linejoin="round"/>
+      <path d="M 16 37 C 11 45, 9 56, 10 66" fill="none" stroke="#FFFFFF" stroke-opacity="0.42" stroke-width="2.0" stroke-linecap="round"/>
+      <path d="M 22 44 C 20 55, 20 66, 18 73" fill="none" stroke="#7A5236" stroke-opacity="0.22" stroke-width="2.0" stroke-linecap="round"/>
+    </g>
+    <g transform="translate(128, 0) scale(-1, 1)">
+      <path d="M 27 28 C 16 27, 8 36, 4 50 C 0 64, 3 77, 12 79 C 21 81, 27 72, 27 59 C 27 48, 28 38, 31 32 Z" fill="url(#dogOut)" stroke="#7A5236" stroke-width="2.2" stroke-linejoin="round"/>
+      <path d="M 16 37 C 11 45, 9 56, 10 66" fill="none" stroke="#FFFFFF" stroke-opacity="0.42" stroke-width="2.0" stroke-linecap="round"/>
+      <path d="M 22 44 C 20 55, 20 66, 18 73" fill="none" stroke="#7A5236" stroke-opacity="0.22" stroke-width="2.0" stroke-linecap="round"/>
+    </g>
+  </g>
+</svg>

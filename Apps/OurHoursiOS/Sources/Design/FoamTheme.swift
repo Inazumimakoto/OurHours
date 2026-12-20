@@ -2,9 +2,9 @@ import SwiftUI
 import UIKit
 
 enum FoamFont {
-    static let regularName = "ZenMaruGothic-Regular"
-    static let mediumName = "ZenMaruGothic-Medium"
-    static let boldName = "ZenMaruGothic-Bold"
+    static let regularName = OHText("ZenMaruGothic-Regular", "PingFangTC-Regular")
+    static let mediumName = OHText("ZenMaruGothic-Medium", "PingFangTC-Medium")
+    static let boldName = OHText("ZenMaruGothic-Bold", "PingFangTC-Semibold")
 
     static func regular(_ size: CGFloat, relativeTo style: Font.TextStyle = .body) -> Font {
         .custom(regularName, size: size, relativeTo: style)
@@ -48,9 +48,9 @@ enum FoamTheme {
         let hours = seconds / 3600
         let minutes = seconds / 60 % 60
         let remSeconds = seconds % 60
-        if hours > 0 { return "\(hours)時間\(minutes)分" }
-        if minutes > 0 { return remSeconds > 0 ? "\(minutes)分\(remSeconds)秒" : "\(minutes)分" }
-        return seconds > 0 ? "\(seconds)秒" : "0分"
+        if hours > 0 { return OHText("\(hours)時間\(minutes)分", "\(hours) 小時 \(minutes) 分鐘") }
+        if minutes > 0 { return remSeconds > 0 ? OHText("\(minutes)分\(remSeconds)秒", "\(minutes) 分 \(remSeconds) 秒") : OHText("\(minutes)分", "\(minutes) 分鐘") }
+        return seconds > 0 ? OHText("\(seconds)秒", "\(seconds) 秒") : OHText("0分", "0 分鐘")
     }
 }
 

@@ -1,0 +1,6 @@
+"NSBluetoothAlwaysUsageDescription" = "即使離開 App，也能透過藍牙自動記錄配對的兩支 iPhone 靠近的日期和時間。";
+"NSPhotoLibraryUsageDescription" = "讓你選取要加入回憶的照片和影片，並確認哪些項目已經儲存。";
+"NSPhotoLibraryAddUsageDescription" = "將你從回憶中選取的照片和影片儲存至「照片」App。";
+"NSCameraUsageDescription" = "使用相機掃描配對用的 QR Code。";
+"NSLocationAlwaysAndWhenInUseUsageDescription" = "請選擇「永遠」。在背景收不到藍牙訊號時，僅在配對雙方之間比對加密的停留紀錄，補足漏記的相處時間。不會即時分享你的位置，也不會在地圖上顯示停留紀錄。";
+"NSLocationWhenInUseUsageDescription" = "請選擇「永遠」（可先選「使用 App 期間允許」，再改為「永遠」）。為了補足藍牙紀錄並準確計算相處時間，僅在配對雙方之間比對加密的停留紀錄。不會即時分享你的位置，也不會在地圖上顯示停留紀錄。";

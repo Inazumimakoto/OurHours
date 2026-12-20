@@ -9,12 +9,12 @@ struct PairingView: View {
 
     var body: some View {
         VStack(spacing: 8) {
-            Text("ペア設定")
+            Text(OHText("ペア設定", "配對設定"))
                 .font(FoamFont.bold(20, relativeTo: .title3))
                 .accessibilityAddTraits(.isHeader)
                 .frame(maxWidth: .infinity, minHeight: 44)
                 .overlay(alignment: .trailing) {
-                    FoamRoundIconButton(accessibilityLabel: "閉じる", action: { dismiss() }) {
+                    FoamRoundIconButton(accessibilityLabel: OHText("閉じる", "關閉"), action: { dismiss() }) {
                         Image(systemName: "xmark")
                             .font(.system(size: 14, weight: .bold))
                     }
@@ -66,7 +66,7 @@ struct PairingFlow: View {
                     switch stage {
                     case .choices:
                         if isPreparingInvite {
-                            ProgressView("共有スペースを準備中…")
+                            ProgressView(OHText("共有スペースを準備中…", "正在準備共享空間⋯"))
                                 .font(FoamFont.regular(13.5, relativeTo: .footnote))
                                 .tint(FoamTheme.ink)
                                 .padding(16)
@@ -91,20 +91,20 @@ struct PairingFlow: View {
                                 stage = .invite(upgradedURL, existing: existing)
                             }
                         if existing {
-                            Button(onSkip == nil ? "閉じる" : "ホームへ戻る", action: onFinish)
+                            Button(onSkip == nil ? OHText("閉じる", "關閉") : OHText("ホームへ戻る", "回到首頁"), action: onFinish)
                                 .buttonStyle(FoamPrimaryActionStyle())
                         } else {
                             HStack(spacing: 8) {
                                 ProgressView()
                                     .controlSize(.small)
                                     .tint(FoamTheme.ink)
-                                Text("相手が読み取ると自動で次へ進みます…")
+                                Text(OHText("相手が読み取ると自動で次へ進みます…", "對方掃描後就會自動進入下一步⋯"))
                                     .font(FoamFont.regular(13.5, relativeTo: .footnote))
                                     .foregroundStyle(FoamTheme.ink.opacity(0.74))
                             }
                             .padding(.top, 4)
 
-                            Button("手動で次へ進む") {
+                            Button(OHText("手動で次へ進む", "手動進入下一步")) {
                                 move(to: .completion(.partnerA))
                             }
                             .buttonStyle(FoamPrimaryActionStyle())
@@ -114,7 +114,7 @@ struct PairingFlow: View {
                             role: role,
                             nickname: model.partnerNickname,
                             anniversary: model.anniversaryDate,
-                            actionTitle: onSkip == nil ? "完了してはじめる" : "OurHoursをはじめる",
+                            actionTitle: onSkip == nil ? OHText("完了してはじめる", "完成並開始使用") : OHText("OurHoursをはじめる", "開始使用 OurHours"),
                             onFinish: onFinish
                         )
                     }
@@ -189,16 +189,16 @@ struct PairingFlow: View {
     private var existingPair: some View {
         VStack(spacing: 14) {
             FoamSoftCard {
-                Label("現在ペア連携済みです", systemImage: "checkmark.circle.fill")
+                Label(OHText("現在ペア連携済みです", "目前已配對"), systemImage: "checkmark.circle.fill")
                     .font(FoamFont.bold(17, relativeTo: .headline))
                     .frame(maxWidth: .infinity)
             }
             if let url = existingInviteURL {
-                Button("招待QRコードを表示") { move(to: .invite(url, existing: true)) }
+                Button(OHText("招待QRコードを表示", "顯示邀請 QR Code")) { move(to: .invite(url, existing: true)) }
                     .font(FoamFont.bold(15, relativeTo: .subheadline))
                     .foamButtonSurface(wobble: false)
             }
-            Button(onSkip == nil ? "閉じる" : "ホームへ戻る", action: onFinish)
+            Button(onSkip == nil ? OHText("閉じる", "關閉") : OHText("ホームへ戻る", "回到首頁"), action: onFinish)
                 .buttonStyle(FoamPrimaryActionStyle())
         }
     }
@@ -206,47 +206,47 @@ struct PairingFlow: View {
     private var pairingChoices: some View {
         VStack(spacing: 16) {
             if onSkip == nil {
-                ReleaseBubbleCard(title: "プライバシーと仕組み", isTogether: model.isTogetherNow, seed: 1.4) {
+                ReleaseBubbleCard(title: OHText("プライバシーと仕組み", "隱私權與運作方式"), isTogether: model.isTogetherNow, seed: 1.4) {
                     VStack(alignment: .leading, spacing: 8) {
-                        Text("画面を閉じている間も、Bluetoothと暗号化した位置滞在ログの突き合わせで「一緒にいる時間」を自動記録します。")
-                        Text("現在地のリアルタイム共有や、滞在ログの地図表示は行いません。自動記録や位置補完は設定でいつでも停止できます。")
+                        Text(OHText("画面を閉じている間も、Bluetoothと暗号化した位置滞在ログの突き合わせで「一緒にいる時間」を自動記録します。", "即使螢幕關閉，OurHours 也會透過藍牙偵測，並比對加密的停留位置紀錄，自動記下你們相處的時間。"))
+                        Text(OHText("現在地のリアルタイム共有や、滞在ログの地図表示は行いません。自動記録や位置補完は設定でいつでも停止できます。", "我們不會即時分享你的位置，也不會在地圖上顯示停留紀錄。你可以隨時在設定中關閉自動記錄或位置輔助記錄。"))
                     }
                     .font(FoamFont.regular(14, relativeTo: .footnote))
                 }
             }
 
             VStack(alignment: .leading, spacing: 10) {
-                Text("相手を招待する")
+                Text(OHText("相手を招待する", "邀請另一半"))
                     .font(FoamFont.bold(13.5, relativeTo: .footnote))
                     .foregroundStyle(FoamTheme.ink.opacity(0.76))
                     .padding(.horizontal, 6)
-                Button(onSkip == nil ? "同意して招待QRコードを作成" : "招待QRコードを出す", systemImage: "qrcode", action: startInvite)
+                Button(onSkip == nil ? OHText("同意して招待QRコードを作成", "同意並建立邀請 QR Code") : OHText("招待QRコードを出す", "顯示邀請 QR Code"), systemImage: "qrcode", action: startInvite)
                     .buttonStyle(FoamPrimaryActionStyle())
                     .disabled(isPreparingInvite)
             }
 
             VStack(alignment: .leading, spacing: 10) {
-                Text("相手の招待で設定する")
+                Text(OHText("相手の招待で設定する", "接受另一半的邀請"))
                     .font(FoamFont.bold(13.5, relativeTo: .footnote))
                     .foregroundStyle(FoamTheme.ink.opacity(0.76))
                     .padding(.horizontal, 6)
 
-                Button(onSkip == nil ? "同意してQRコードを読み取る" : "QRコードを読み取る", systemImage: "qrcode.viewfinder") {
+                Button(onSkip == nil ? OHText("同意してQRコードを読み取る", "同意並掃描 QR Code") : OHText("QRコードを読み取る", "掃描 QR Code"), systemImage: "qrcode.viewfinder") {
                     errorMessage = nil
                     showScanner = true
                 }
                 .buttonStyle(FoamPrimaryActionStyle())
 
-                DisclosureGroup("招待URLを貼り付けて設定") {
+                DisclosureGroup(OHText("招待URLを貼り付けて設定", "貼上邀請連結來配對")) {
                     VStack(alignment: .leading, spacing: 10) {
                         TextField("ourhours://…", text: $manualURL, axis: .vertical)
-                            .accessibilityLabel("招待URL")
+                            .accessibilityLabel(OHText("招待URL", "邀請連結"))
                             .keyboardType(.URL)
                             .textInputAutocapitalization(.never)
                             .autocorrectionDisabled()
                             .lineLimit(1...3)
                             .textFieldStyle(.roundedBorder)
-                        Button(onSkip == nil ? "同意して招待URLで設定" : "招待URLで設定") { completePairing(manualURL) }
+                        Button(onSkip == nil ? OHText("同意して招待URLで設定", "同意並使用邀請連結配對") : OHText("招待URLで設定", "使用邀請連結配對")) { completePairing(manualURL) }
                             .buttonStyle(FoamCardActionStyle())
                             .disabled(manualURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     }
@@ -268,7 +268,7 @@ struct PairingFlow: View {
 
             if let onSkip {
                 Button(action: onSkip) {
-                    Text("今はひとりで始める")
+                    Text(OHText("今はひとりで始める", "先自己使用"))
                         .font(FoamFont.bold(15, relativeTo: .subheadline))
                         .frame(minHeight: 44)
                         .contentShape(Rectangle())
@@ -320,7 +320,7 @@ struct PairingFlow: View {
             try model.completePairing(fromURLString: url.trimmingCharacters(in: .whitespacesAndNewlines))
             move(to: .completion(.partnerB))
         } catch is PairingPayloadError {
-            errorMessage = "招待URLを読み取れません。相手のOurHoursに表示された招待URL全体を確認してください。"
+            errorMessage = OHText("招待URLを読み取れません。相手のOurHoursに表示された招待URL全体を確認してください。", "無法讀取邀請連結。請確認已完整貼上對方在 OurHours 中看到的邀請連結。")
         } catch {
             errorMessage = error.localizedDescription
         }
@@ -334,27 +334,27 @@ private struct InviteCodeCard: View {
     @State private var copied = false
 
     var body: some View {
-        ReleaseBubbleCard(title: "相手を招待する", isTogether: isTogether, seed: 2.1) {
+        ReleaseBubbleCard(title: OHText("相手を招待する", "邀請另一半"), isTogether: isTogether, seed: 2.1) {
             VStack(spacing: 12) {
                 if let qrImage {
-                    Image(qrImage, scale: 1, label: Text("ペア招待用QRコード"))
+                    Image(qrImage, scale: 1, label: Text(OHText("ペア招待用QRコード", "配對邀請 QR Code")))
                         .interpolation(.none)
                         .resizable()
                         .scaledToFit()
                         .frame(maxWidth: 210)
                         .padding(18)
                         .background(.white, in: RoundedRectangle(cornerRadius: 18))
-                    Text("相手のOurHoursでこのQRコードを読み取ってね。")
+                    Text(OHText("相手のOurHoursでこのQRコードを読み取ってね。", "請對方用 OurHours 掃描這個 QR Code。"))
                         .font(FoamFont.regular(14, relativeTo: .footnote))
                         .multilineTextAlignment(.center)
                 } else {
-                    Text("QRコードを表示できません。招待URLを使用してください。")
+                    Text(OHText("QRコードを表示できません。招待URLを使用してください。", "無法顯示 QR Code，請改用邀請連結。"))
                         .font(FoamFont.medium(14, relativeTo: .footnote))
                     Text(inviteURL)
                         .font(.caption.monospaced())
                         .textSelection(.enabled)
                 }
-                Button(copied ? "招待URLをコピーしました" : "招待URLをコピー", systemImage: copied ? "checkmark" : "doc.on.doc") {
+                Button(copied ? OHText("招待URLをコピーしました", "已複製邀請連結") : OHText("招待URLをコピー", "複製邀請連結"), systemImage: copied ? "checkmark" : "doc.on.doc") {
                     UIPasteboard.general.setItems(
                         [["public.utf8-plain-text": inviteURL]],
                         options: [.localOnly: true, .expirationDate: Date.now.addingTimeInterval(300)]
@@ -393,21 +393,21 @@ private struct PairingCompletionForm: View {
 
     var body: some View {
         VStack(spacing: 16) {
-            Text("ふたりのプロフィール")
+            Text(OHText("ふたりのプロフィール", "兩人的基本資料"))
                 .font(FoamFont.bold(25, relativeTo: .title2))
                 .multilineTextAlignment(.center)
                 .accessibilityAddTraits(.isHeader)
 
-            ReleaseBubbleCard(title: "相手の呼び方", isTogether: model.isTogetherNow, seed: 2.1) {
-                TextField("ニックネーム（任意）", text: $nickname)
-                    .accessibilityLabel("相手の呼び方（任意）")
+            ReleaseBubbleCard(title: OHText("相手の呼び方", "怎麼稱呼另一半"), isTogether: model.isTogetherNow, seed: 2.1) {
+                TextField(OHText("ニックネーム（任意）", "暱稱（選填）"), text: $nickname)
+                    .accessibilityLabel(OHText("相手の呼び方（任意）", "另一半的暱稱（選填）"))
                     .textFieldStyle(.roundedBorder)
             }
 
             if role == .partnerA {
                 FoamSoftCard {
                     VStack(alignment: .leading, spacing: 10) {
-                        Toggle("付き合った日（記念日）", isOn: Binding(
+                        Toggle(OHText("付き合った日（記念日）", "開始交往的日子（紀念日）"), isOn: Binding(
                             get: { anniversary != nil },
                             set: { enabled in
                                 didEditAnniversary = true
@@ -418,7 +418,7 @@ private struct PairingCompletionForm: View {
                         ))
                         .toggleStyle(SoapBubbleToggleStyle(isTogether: model.isTogetherNow))
                         if anniversary != nil {
-                            DatePicker("記念日", selection: Binding(
+                            DatePicker(OHText("記念日", "紀念日"), selection: Binding(
                                 get: { min(anniversary?.toDate() ?? .now, .now) },
                                 set: {
                                     didEditAnniversary = true

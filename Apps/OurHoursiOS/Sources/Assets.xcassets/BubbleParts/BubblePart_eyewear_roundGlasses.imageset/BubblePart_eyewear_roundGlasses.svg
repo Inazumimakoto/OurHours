@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="184.32" height="184.32" viewBox="0 0 184.32 184.32">
+  <defs>
+    <linearGradient id="glLens" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.42"/>
+      <stop offset="100%" stop-color="#D6ECFF" stop-opacity="0.16"/>
+    </linearGradient>
+  </defs>
+  <g transform="translate(28.16, 28.16)">
+    <circle cx="46" cy="58.5" r="12.6" fill="url(#glLens)" stroke="#593B28" stroke-width="2.7"/>
+    <circle cx="81" cy="58.5" r="12.6" fill="url(#glLens)" stroke="#593B28" stroke-width="2.7"/>
+    <path d="M 58.6 58 Q 63.5 55.2 68.4 58" fill="none" stroke="#593B28" stroke-width="2.6" stroke-linecap="round"/>
+    <path d="M 33.4 57 L 23 55 M 93.6 57 L 104 55" fill="none" stroke="#593B28" stroke-width="2.4" stroke-linecap="round"/>
+    <path d="M 39 53 L 44 48 M 74 53 L 79 48" fill="none" stroke="#FFFFFF" stroke-opacity="0.8" stroke-width="2.0" stroke-linecap="round"/>
+  </g>
+</svg>

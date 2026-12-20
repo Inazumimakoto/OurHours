@@ -527,7 +527,7 @@ private struct SoapBubbleToggleControl: View {
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(configuration.isOn ? .isSelected : [])
-        .accessibilityValue(configuration.isOn ? "オン" : "オフ")
+        .accessibilityValue(configuration.isOn ? OHText("オン", "開啟") : OHText("オフ", "關閉"))
     }
 
     private func miniSparkleBubble(diameter: CGFloat) -> some View {

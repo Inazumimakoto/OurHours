@@ -42,13 +42,28 @@ public struct DayPhotoAttachment: Codable, Sendable, Equatable, Identifiable {
     public let authorRole: PeerRole?
     public let mediaKind: DayMediaKind
     public let durationSeconds: Double?
+    public var linkedDayKeys: Set<String>
+    public var linkedDayKeyAddedAt: [String: Date]
+    public var removedLinkedDayKeys: [String: Date]
+    public var linkedPlanIDs: Set<UUID>
+    public var linkedPlanAddedAt: [UUID: Date]
+    public var removedLinkedPlans: [UUID: Date]
+    public var linkedPlaceTagIDs: Set<UUID>
+    public var linkedPlaceTagAddedAt: [UUID: Date]
+    public var removedLinkedPlaceTags: [UUID: Date]
+    public let contentFingerprint: String?
     public let thumbnailAssetID: UUID?
     public let placeTagID: UUID?
     public let coordinate: GeoCoordinate?
     public let capturedAt: Date?
-    public let locationName: String?
-    public let planID: UUID?
-    public let excludedPlanIDs: [UUID]
+    public var locationName: String?
+    public private(set) var planID: UUID?
+    public var excludedPlanIDs: [UUID]
+    public let tags: [String]
+    public let locationUpdatedAt: Date?
+    public let planUpdatedAt: Date?
+    public let tagAddedAt: [String: Date]
+    public let removedTags: [String: Date]
     public let createdAt: Date
     public let updatedAt: Date
 
@@ -59,6 +74,8 @@ public struct DayPhotoAttachment: Codable, Sendable, Equatable, Identifiable {
         case authorRole
         case mediaKind
         case durationSeconds
+        case linkedDayKeys, contentFingerprint
+        case linkedDayKeyAddedAt, removedLinkedDayKeys, linkedPlanIDs, linkedPlanAddedAt, removedLinkedPlans, linkedPlaceTagIDs, linkedPlaceTagAddedAt, removedLinkedPlaceTags
         case thumbnailAssetID
         case placeTagID
         case coordinate
@@ -66,8 +83,34 @@ public struct DayPhotoAttachment: Codable, Sendable, Equatable, Identifiable {
         case locationName
         case planID
         case excludedPlanIDs
+        case tags
+        case locationUpdatedAt
+        case planUpdatedAt
+        case tagAddedAt
+        case removedTags
         case createdAt
         case updatedAt
+    }
+
+    public static func tagFoldKey(_ raw: String) -> String {
+        raw.folding(options: [.caseInsensitive, .widthInsensitive], locale: .current)
+    }
+
+    public static func normalizedTags(_ rawTags: [String]) -> [String] {
+        var seen = Set<String>()
+        var result: [String] = []
+        for raw in rawTags {
+            let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+            let stripped = trimmed.drop(while: { $0 == "#" || $0 == "＃" })
+            let cleaned = String(stripped).trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !cleaned.isEmpty else { continue }
+            let limited = String(cleaned.prefix(24))
+            let foldKey = tagFoldKey(limited)
+            if seen.insert(foldKey).inserted {
+                result.append(limited)
+            }
+        }
+        return result
     }
 
     public init(
@@ -77,6 +120,16 @@ public struct DayPhotoAttachment: Codable, Sendable, Equatable, Identifiable {
         authorRole: PeerRole? = nil,
         mediaKind: DayMediaKind = .photo,
         durationSeconds: Double? = nil,
+        linkedDayKeys: Set<String> = [],
+        linkedDayKeyAddedAt: [String: Date] = [:],
+        removedLinkedDayKeys: [String: Date] = [:],
+        linkedPlanIDs: Set<UUID> = [],
+        linkedPlanAddedAt: [UUID: Date] = [:],
+        removedLinkedPlans: [UUID: Date] = [:],
+        linkedPlaceTagIDs: Set<UUID> = [],
+        linkedPlaceTagAddedAt: [UUID: Date] = [:],
+        removedLinkedPlaceTags: [UUID: Date] = [:],
+        contentFingerprint: String? = nil,
         thumbnailAssetID: UUID? = nil,
         placeTagID: UUID? = nil,
         coordinate: GeoCoordinate? = nil,
@@ -84,6 +137,11 @@ public struct DayPhotoAttachment: Codable, Sendable, Equatable, Identifiable {
         locationName: String? = nil,
         planID: UUID? = nil,
         excludedPlanIDs: [UUID] = [],
+        tags: [String] = [],
+        locationUpdatedAt: Date? = nil,
+        planUpdatedAt: Date? = nil,
+        tagAddedAt: [String: Date] = [:],
+        removedTags: [String: Date] = [:],
         createdAt: Date = Date(),
         updatedAt: Date = Date()
     ) {
@@ -93,6 +151,16 @@ public struct DayPhotoAttachment: Codable, Sendable, Equatable, Identifiable {
         self.authorRole = authorRole
         self.mediaKind = mediaKind
         self.durationSeconds = durationSeconds
+        self.linkedDayKeys = linkedDayKeys
+        self.linkedDayKeyAddedAt = linkedDayKeyAddedAt
+        self.removedLinkedDayKeys = removedLinkedDayKeys
+        self.linkedPlanIDs = linkedPlanIDs
+        self.linkedPlanAddedAt = linkedPlanAddedAt
+        self.removedLinkedPlans = removedLinkedPlans
+        self.linkedPlaceTagIDs = linkedPlaceTagIDs
+        self.linkedPlaceTagAddedAt = linkedPlaceTagAddedAt
+        self.removedLinkedPlaceTags = removedLinkedPlaceTags
+        self.contentFingerprint = contentFingerprint
         self.thumbnailAssetID = thumbnailAssetID
         self.placeTagID = placeTagID
         self.coordinate = coordinate
@@ -101,6 +169,11 @@ public struct DayPhotoAttachment: Codable, Sendable, Equatable, Identifiable {
         self.planID = planID
         var seen = Set<UUID>()
         self.excludedPlanIDs = excludedPlanIDs.filter { seen.insert($0).inserted }
+        self.tags = Self.normalizedTags(tags)
+        self.locationUpdatedAt = locationUpdatedAt
+        self.planUpdatedAt = planUpdatedAt
+        self.tagAddedAt = tagAddedAt
+        self.removedTags = removedTags
         self.createdAt = createdAt
         self.updatedAt = updatedAt
     }
@@ -113,6 +186,16 @@ public struct DayPhotoAttachment: Codable, Sendable, Equatable, Identifiable {
         authorRole = try container.decodeIfPresent(PeerRole.self, forKey: .authorRole)
         mediaKind = try container.decodeIfPresent(DayMediaKind.self, forKey: .mediaKind) ?? .photo
         durationSeconds = try container.decodeIfPresent(Double.self, forKey: .durationSeconds)
+        linkedDayKeys = try container.decodeIfPresent(Set<String>.self, forKey: .linkedDayKeys) ?? []
+        linkedDayKeyAddedAt = try container.decodeIfPresent([String: Date].self, forKey: .linkedDayKeyAddedAt) ?? [:]
+        removedLinkedDayKeys = try container.decodeIfPresent([String: Date].self, forKey: .removedLinkedDayKeys) ?? [:]
+        linkedPlanIDs = try container.decodeIfPresent(Set<UUID>.self, forKey: .linkedPlanIDs) ?? []
+        linkedPlanAddedAt = try container.decodeIfPresent([UUID: Date].self, forKey: .linkedPlanAddedAt) ?? [:]
+        removedLinkedPlans = try container.decodeIfPresent([UUID: Date].self, forKey: .removedLinkedPlans) ?? [:]
+        linkedPlaceTagIDs = try container.decodeIfPresent(Set<UUID>.self, forKey: .linkedPlaceTagIDs) ?? []
+        linkedPlaceTagAddedAt = try container.decodeIfPresent([UUID: Date].self, forKey: .linkedPlaceTagAddedAt) ?? [:]
+        removedLinkedPlaceTags = try container.decodeIfPresent([UUID: Date].self, forKey: .removedLinkedPlaceTags) ?? [:]
+        contentFingerprint = try container.decodeIfPresent(String.self, forKey: .contentFingerprint)
         thumbnailAssetID = try container.decodeIfPresent(UUID.self, forKey: .thumbnailAssetID)
         placeTagID = try container.decodeIfPresent(UUID.self, forKey: .placeTagID)
         coordinate = try container.decodeIfPresent(GeoCoordinate.self, forKey: .coordinate)
@@ -122,8 +205,84 @@ public struct DayPhotoAttachment: Codable, Sendable, Equatable, Identifiable {
         let rawExcluded = try container.decodeIfPresent([UUID].self, forKey: .excludedPlanIDs) ?? []
         var seen = Set<UUID>()
         excludedPlanIDs = rawExcluded.filter { seen.insert($0).inserted }
+        let rawTags = try container.decodeIfPresent([String].self, forKey: .tags) ?? []
+        tags = Self.normalizedTags(rawTags)
+        locationUpdatedAt = try container.decodeIfPresent(Date.self, forKey: .locationUpdatedAt)
+        planUpdatedAt = try container.decodeIfPresent(Date.self, forKey: .planUpdatedAt)
+        tagAddedAt = try container.decodeIfPresent([String: Date].self, forKey: .tagAddedAt) ?? [:]
+        removedTags = try container.decodeIfPresent([String: Date].self, forKey: .removedTags) ?? [:]
         createdAt = try container.decode(Date.self, forKey: .createdAt)
         updatedAt = try container.decode(Date.self, forKey: .updatedAt)
+    }
+
+    public mutating func setDayLinked(_ key: String, linked: Bool, at date: Date = .now) {
+        let previous = max(linkedDayKeyAddedAt[key] ?? .distantPast, removedLinkedDayKeys[key] ?? .distantPast)
+        let timestamp = max(date, previous.addingTimeInterval(0.001))
+        if linked {
+            linkedDayKeys.insert(key)
+            linkedDayKeyAddedAt[key] = timestamp
+        } else {
+            linkedDayKeys.remove(key)
+            removedLinkedDayKeys[key] = timestamp
+        }
+    }
+
+    public mutating func setPlanLinked(_ key: UUID, linked: Bool, at date: Date = .now) {
+        let previous = max(linkedPlanAddedAt[key] ?? .distantPast, removedLinkedPlans[key] ?? .distantPast)
+        let timestamp = max(date, previous.addingTimeInterval(0.001))
+        if linked {
+            excludedPlanIDs.removeAll { $0 == key }
+            linkedPlanIDs.insert(key)
+            linkedPlanAddedAt[key] = timestamp
+        } else {
+            if !excludedPlanIDs.contains(key) { excludedPlanIDs.append(key) }
+            linkedPlanIDs.remove(key)
+            removedLinkedPlans[key] = timestamp
+        }
+    }
+
+    public var effectiveLegacyPlanID: UUID? {
+        guard let planID else { return nil }
+        if excludedPlanIDs.contains(planID) { return nil }
+        if let removed = removedLinkedPlans[planID],
+           (linkedPlanAddedAt[planID] ?? .distantPast) <= removed {
+            return nil
+        }
+        return planID
+    }
+
+    public mutating func setPlaceTagLinked(_ key: UUID, linked: Bool, at date: Date = .now) {
+        let previous = max(linkedPlaceTagAddedAt[key] ?? .distantPast, removedLinkedPlaceTags[key] ?? .distantPast)
+        let timestamp = max(date, previous.addingTimeInterval(0.001))
+        if linked {
+            linkedPlaceTagIDs.insert(key)
+            linkedPlaceTagAddedAt[key] = timestamp
+        } else {
+            linkedPlaceTagIDs.remove(key)
+            removedLinkedPlaceTags[key] = timestamp
+        }
+    }
+
+    public var visibleDayKeys: Set<String> {
+        var keys = linkedDayKeys
+        if let removed = removedLinkedDayKeys[dayKey], (linkedDayKeyAddedAt[dayKey] ?? .distantPast) <= removed {
+            keys.remove(dayKey)
+        } else {
+            keys.insert(dayKey)
+        }
+        return keys
+    }
+
+    public var allPlaceTagIDs: Set<UUID> {
+        linkedPlaceTagIDs.union(placeTagID.map { [$0] } ?? [])
+    }
+
+    public var effectiveLocationUpdatedAt: Date {
+        locationUpdatedAt ?? updatedAt
+    }
+
+    public var effectivePlanUpdatedAt: Date {
+        planUpdatedAt ?? updatedAt
     }
 }
 
@@ -218,11 +377,15 @@ public enum MemoryMapPinBuilder {
         let photos = journal.dayPhotos.filter { photo in
             guard pairID == nil || photo.pairID == nil || photo.pairID == pairID else { return false }
             if photo.coordinate?.isValid == true { return true }
-            if let linkedID = photo.placeTagID, validTagByID[linkedID] != nil { return true }
+            if photo.allPlaceTagIDs.contains(where: { validTagByID[$0] != nil }) { return true }
             return false
         }
 
-        let photosByDay = Dictionary(grouping: photos, by: \.dayKey)
+        var photosByDay: [String: [DayPhotoAttachment]] = [:]
+        for photo in photos {
+            let tagDays = photo.allPlaceTagIDs.compactMap { validTagByID[$0]?.dayKey }
+            for day in photo.visibleDayKeys.union(tagDays) { photosByDay[day, default: []].append(photo) }
+        }
         let tagsByDay = Dictionary(grouping: placeTags, by: \.dayKey)
         let allDays = Set(photosByDay.keys).union(tagsByDay.keys)
         var pins: [MemoryMapPin] = []
@@ -264,13 +427,15 @@ public enum MemoryMapPinBuilder {
                 return (lhsDate, $0.createdAt, $0.id.uuidString) < (rhsDate, $1.createdAt, $1.id.uuidString)
             }
             for photo in sortedPhotos {
-                if let linkedID = photo.placeTagID, let index = clusterIndexByTagID[linkedID] {
-                    clusters[index].photoIDs.append(photo.id)
+                let linkedClusters = Set(photo.allPlaceTagIDs.compactMap { clusterIndexByTagID[$0] })
+                for index in linkedClusters { clusters[index].photoIDs.append(photo.id) }
+                if !linkedClusters.isEmpty && (photo.dayKey != dayKey || photo.placeTagID.flatMap({ clusterIndexByTagID[$0] }) != nil) {
                     continue
                 }
+                guard photo.visibleDayKeys.contains(dayKey) else { continue }
                 guard let coord = photo.coordinate, coord.isValid else { continue }
                 if let index = nearestClusterIndex(to: coord, in: clusters, maxDistance: clusterRadiusMeters) {
-                    clusters[index].photoIDs.append(photo.id)
+                    if !linkedClusters.contains(index) { clusters[index].photoIDs.append(photo.id) }
                     if !clusters[index].hasExplicitTitle, let name = nonEmpty(photo.locationName) {
                         clusters[index].title = name
                         clusters[index].hasExplicitTitle = true

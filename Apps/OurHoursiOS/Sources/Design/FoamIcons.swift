@@ -190,6 +190,56 @@ struct FoamGalleryIcon: View {
     }
 }
 
+struct FoamCoupleIcon: View {
+    let active: Bool
+
+    var body: some View {
+        Canvas { context, size in
+            let w = size.width
+            let h = size.height
+            let accent = active ? FoamTheme.ink.opacity(0.88) : FoamTheme.ink.opacity(0.50)
+            let stroke = StrokeStyle(lineWidth: 1.9, lineCap: .round, lineJoin: .round)
+
+            var heart = Path()
+            heart.move(to: CGPoint(x: w * 0.50, y: h * 0.80))
+            heart.addCurve(
+                to: CGPoint(x: w * 0.16, y: h * 0.42),
+                control1: CGPoint(x: w * 0.30, y: h * 0.68),
+                control2: CGPoint(x: w * 0.16, y: h * 0.56)
+            )
+            heart.addCurve(
+                to: CGPoint(x: w * 0.50, y: h * 0.32),
+                control1: CGPoint(x: w * 0.16, y: h * 0.24),
+                control2: CGPoint(x: w * 0.41, y: h * 0.21)
+            )
+            heart.addCurve(
+                to: CGPoint(x: w * 0.84, y: h * 0.42),
+                control1: CGPoint(x: w * 0.59, y: h * 0.21),
+                control2: CGPoint(x: w * 0.84, y: h * 0.24)
+            )
+            heart.addCurve(
+                to: CGPoint(x: w * 0.50, y: h * 0.80),
+                control1: CGPoint(x: w * 0.84, y: h * 0.56),
+                control2: CGPoint(x: w * 0.70, y: h * 0.68)
+            )
+            heart.closeSubpath()
+
+            if active {
+                context.fill(heart, with: .color(FoamTheme.ink.opacity(0.08)))
+            }
+            context.stroke(heart, with: .color(accent), style: stroke)
+
+            let bubbleLeft = Path(ellipseIn: CGRect(x: w * 0.36, y: h * 0.41, width: w * 0.11, height: h * 0.11))
+            let bubbleRight = Path(ellipseIn: CGRect(x: w * 0.53, y: h * 0.44, width: w * 0.095, height: h * 0.095))
+            context.fill(bubbleLeft, with: .color(accent.opacity(active ? 0.86 : 0.64)))
+            context.fill(bubbleRight, with: .color(accent.opacity(active ? 0.62 : 0.44)))
+        }
+        .frame(width: 26, height: 26)
+        .shadow(color: .white.opacity(active ? 0.65 : 0.92), radius: 0.4, y: 0.8)
+        .accessibilityHidden(true)
+    }
+}
+
 struct FoamSettingsIcon: View {
     var body: some View {
         Canvas { context, size in

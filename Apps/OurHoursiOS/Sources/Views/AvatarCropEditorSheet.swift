@@ -84,7 +84,7 @@ struct AvatarCropEditorSheet: View {
 
     private var topBar: some View {
         HStack {
-            Button("キャンセル") {
+            Button(OHText("キャンセル", "取消")) {
                 dismiss()
             }
             .font(FoamFont.medium(15, relativeTo: .body))
@@ -93,13 +93,13 @@ struct AvatarCropEditorSheet: View {
 
             Spacer()
 
-            Text("アイコンを調整")
+            Text(OHText("アイコンを調整", "調整大頭貼"))
                 .font(FoamFont.bold(17, relativeTo: .headline))
                 .foregroundStyle(.white)
 
             Spacer()
 
-            Button("決定") {
+            Button(OHText("決定", "確定")) {
                 confirmCrop()
             }
             .font(FoamFont.bold(15, relativeTo: .body))
@@ -149,7 +149,7 @@ struct AvatarCropEditorSheet: View {
 
     private var controlsPanel: some View {
         VStack(spacing: 14) {
-            Text("丸い枠の中がアイコンになります")
+            Text(OHText("丸い枠の中がアイコンになります", "圓框內的部分會成為你的大頭貼"))
                 .font(FoamFont.medium(12.5, relativeTo: .caption))
                 .foregroundStyle(.white.opacity(0.75))
 
@@ -170,7 +170,7 @@ struct AvatarCropEditorSheet: View {
                         quarterTurns = (quarterTurns + 1) % 4
                     }
                 } label: {
-                    Label("90°回転", systemImage: "rotate.right")
+                    Label(OHText("90°回転", "旋轉 90°"), systemImage: "rotate.right")
                         .font(FoamFont.bold(13, relativeTo: .caption))
                         .foregroundStyle(.white)
                         .padding(.horizontal, 12)
@@ -181,7 +181,7 @@ struct AvatarCropEditorSheet: View {
                 Slider(value: $fineDegrees, in: -45...45)
                     .tint(.white.opacity(0.9))
 
-                Button("リセット") {
+                Button(OHText("リセット", "重設")) {
                     withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) {
                         scale = 1.0
                         offset = .zero

@@ -47,7 +47,7 @@ struct BubbleUnlockToastBanner: View {
                     Spacer(minLength: 4)
 
                     HStack(spacing: 3) {
-                        Text("きせかえ")
+                        Text(OHText("きせかえ", "換裝"))
                             .font(FoamFont.bold(11.5, relativeTo: .caption))
                         Image(systemName: "chevron.right")
                             .font(.system(size: 10, weight: .bold))
@@ -71,7 +71,7 @@ struct BubbleUnlockToastBanner: View {
                     .background(Color.white.opacity(0.65), in: Circle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("閉じる")
+            .accessibilityLabel(OHText("閉じる", "關閉"))
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 10)

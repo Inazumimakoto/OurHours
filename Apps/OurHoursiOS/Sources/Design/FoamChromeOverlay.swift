@@ -5,6 +5,9 @@ struct FoamChromeOverlay: View {
     var showsCustomizerButton: Bool = false
     var hasUnseenUnlocks: Bool = false
     var onOpenCustomizer: (() -> Void)? = nil
+    var showsCalendarReportButton: Bool = false
+    var isPlusActive: Bool = false
+    var onOpenCalendarReport: (() -> Void)? = nil
     let onOpenSettings: () -> Void
 
     var body: some View {
@@ -41,7 +44,33 @@ struct FoamChromeOverlay: View {
                         }
                     }
                     .buttonStyle(FoamSettingsButtonStyle())
-                    .accessibilityLabel("シャボン玉をきせかえ")
+                    .accessibilityLabel(OHText("シャボン玉をきせかえ", "裝扮泡泡"))
+                } else if showsCalendarReportButton, let onOpenCalendarReport {
+                    Button(action: {
+                        UIImpactFeedbackGenerator(style: .soft).impactOccurred()
+                        onOpenCalendarReport()
+                    }) {
+                        HStack(spacing: 5) {
+                            Image(systemName: isPlusActive ? "chart.bar.xaxis" : "crown.fill")
+                                .font(.system(size: 14, weight: .bold))
+                            Text(OHText("レポート", "回顧"))
+                                .font(FoamFont.bold(13.5, relativeTo: .subheadline))
+                        }
+                        .foregroundStyle(FoamTheme.ink.opacity(0.86))
+                        .padding(.horizontal, 14)
+                        .frame(height: 50)
+                        .background {
+                            SoapBubbleSurface(
+                                cornerStyle: .capsule,
+                                prominence: .standard,
+                                isTogether: isTogether,
+                                seed: 1.9,
+                                wobbleScale: 0.90
+                            )
+                        }
+                    }
+                    .buttonStyle(FoamSettingsButtonStyle())
+                    .accessibilityLabel(OHText("ふたりレポート", "兩人回顧"))
                 }
 
                 Spacer()

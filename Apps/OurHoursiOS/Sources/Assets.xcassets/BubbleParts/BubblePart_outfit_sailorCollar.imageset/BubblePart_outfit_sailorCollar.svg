@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="184.32" height="184.32" viewBox="0 0 184.32 184.32">
+  <defs>
+    <linearGradient id="sailorNavy" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#3A568C"/>
+      <stop offset="60%" stop-color="#273D6B"/>
+      <stop offset="100%" stop-color="#1C2E54"/>
+    </linearGradient>
+    <linearGradient id="sailorShirt" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="100%" stop-color="#E7EFFA"/>
+    </linearGradient>
+    <linearGradient id="sailorRib" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FF7F96"/>
+      <stop offset="100%" stop-color="#E84364"/>
+    </linearGradient>
+  </defs>
+  <g transform="translate(28.16, 28.16)">
+    <path d="M 27 98 C 39 109, 89 109, 101 98 C 103 111, 98 124, 90 128 C 74 134, 54 134, 38 128 C 30 124, 25 111, 27 98 Z" fill="url(#sailorShirt)" stroke="#445C85" stroke-width="2.0" stroke-linejoin="round"/>
+    <path d="M 22 95 C 33 105, 50 112, 64 118 C 78 112, 95 105, 106 95 C 109 103, 104 114, 95 119 C 85 124, 74 123, 64 120 C 54 123, 43 124, 33 119 C 24 114, 19 103, 22 95 Z" fill="url(#sailorNavy)" stroke="#1B2A4A" stroke-width="2.0" stroke-linejoin="round"/>
+    <path d="M 27 101 C 37 110, 48 115, 58 117" fill="none" stroke="#FFFFFF" stroke-opacity="0.92" stroke-width="1.8" stroke-linecap="round"/>
+    <path d="M 101 101 C 91 110, 80 115, 70 117" fill="none" stroke="#FFFFFF" stroke-opacity="0.92" stroke-width="1.8" stroke-linecap="round"/>
+    <path d="M 29 106 C 38 114, 47 118, 56 119" fill="none" stroke="#FFFFFF" stroke-opacity="0.65" stroke-width="1.2" stroke-linecap="round"/>
+    <path d="M 99 106 C 90 114, 81 118, 72 119" fill="none" stroke="#FFFFFF" stroke-opacity="0.65" stroke-width="1.2" stroke-linecap="round"/>
+    <path d="M 62 118 L 53 130 L 61 127 L 64 120 Z" fill="url(#sailorRib)" stroke="#AD2947" stroke-width="1.6" stroke-linejoin="round"/>
+    <path d="M 66 118 L 75 130 L 67 127 L 64 120 Z" fill="url(#sailorRib)" stroke="#AD2947" stroke-width="1.6" stroke-linejoin="round"/>
+    <path d="M 60 116 C 54 111, 49 114, 52 120 C 55 123, 60 121, 63 119 Z" fill="url(#sailorRib)" stroke="#AD2947" stroke-width="1.6" stroke-linejoin="round"/>
+    <path d="M 68 116 C 74 111, 79 114, 76 120 C 73 123, 68 121, 65 119 Z" fill="url(#sailorRib)" stroke="#AD2947" stroke-width="1.6" stroke-linejoin="round"/>
+    <circle cx="64" cy="117.5" r="3.4" fill="#FFA8B8" stroke="#AD2947" stroke-width="1.6"/>
+  </g>
+</svg>

@@ -9,7 +9,46 @@
 /* Begin PBXBuildFile section */
 		AA0000010000000000000001 /* OurHoursCore in Frameworks */ = {isa = PBXBuildFile; productRef = AA0000070000000000000001 /* OurHoursCore */; };
 		AA0000010000000000000002 /* OurHoursCore in Frameworks */ = {isa = PBXBuildFile; productRef = AA0000070000000000000002 /* OurHoursCore */; };
+		AA0000010000000000000003 /* OurHoursWidgetShared in Frameworks */ = {isa = PBXBuildFile; productRef = AA0000070000000000000003 /* OurHoursWidgetShared */; };
+		AA0000010000000000000004 /* OurHoursWidgetShared in Frameworks */ = {isa = PBXBuildFile; productRef = AA0000070000000000000004 /* OurHoursWidgetShared */; };
+		AA0000010000000000000005 /* OurHoursWidget.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = AA0000020000000000000009 /* OurHoursWidget.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		AA0000010000000000000006 /* ZenMaruGothic-Regular.ttf in Resources */ = {isa = PBXBuildFile; fileRef = AA000002000000000000000A /* ZenMaruGothic-Regular.ttf */; };
+		AA0000010000000000000007 /* ZenMaruGothic-Medium.ttf in Resources */ = {isa = PBXBuildFile; fileRef = AA000002000000000000000B /* ZenMaruGothic-Medium.ttf */; };
+		AA0000010000000000000008 /* ZenMaruGothic-Bold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = AA000002000000000000000C /* ZenMaruGothic-Bold.ttf */; };
+		AA0000010000000000000009 /* bubble_mascot.png in Resources */ = {isa = PBXBuildFile; fileRef = AA000002000000000000000D /* bubble_mascot.png */; };
+		AA000001000000000000000A /* OurHoursCore in Frameworks */ = {isa = PBXBuildFile; productRef = AA0000070000000000000005 /* OurHoursCore */; };
 /* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		AA00000E0000000000000001 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = AA0000080000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = AA0000060000000000000003;
+			remoteInfo = OurHoursWidget;
+		};
+		AA00000E0000000000000002 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = AA0000080000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = AA0000060000000000000001;
+			remoteInfo = OurHoursiOS;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		AA00000F0000000000000001 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				AA0000010000000000000005 /* OurHoursWidget.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
 		AA0000020000000000000001 /* OurHoursiOS.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = OurHoursiOS.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -19,7 +58,25 @@
 		AA0000020000000000000005 /* OurHoursMacPeer.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = OurHoursMacPeer.entitlements; sourceTree = "<group>"; };
 		AA0000020000000000000006 /* SPEC.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; name = SPEC.md; path = docs/SPEC.md; sourceTree = "<group>"; };
 		AA0000020000000000000007 /* OurHoursiOS.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = OurHoursiOS.entitlements; sourceTree = "<group>"; };
+		AA0000020000000000000008 /* OurHoursPlus.storekit */ = {isa = PBXFileReference; lastKnownFileType = text; path = OurHoursPlus.storekit; sourceTree = "<group>"; };
+		AA0000020000000000000009 /* OurHoursWidget.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = OurHoursWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		AA000002000000000000000A /* ZenMaruGothic-Regular.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; name = "ZenMaruGothic-Regular.ttf"; path = "Apps/OurHoursiOS/Sources/Fonts/ZenMaruGothic-Regular.ttf"; sourceTree = SOURCE_ROOT; };
+		AA000002000000000000000B /* ZenMaruGothic-Medium.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; name = "ZenMaruGothic-Medium.ttf"; path = "Apps/OurHoursiOS/Sources/Fonts/ZenMaruGothic-Medium.ttf"; sourceTree = SOURCE_ROOT; };
+		AA000002000000000000000C /* ZenMaruGothic-Bold.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; name = "ZenMaruGothic-Bold.ttf"; path = "Apps/OurHoursiOS/Sources/Fonts/ZenMaruGothic-Bold.ttf"; sourceTree = SOURCE_ROOT; };
+		AA000002000000000000000D /* bubble_mascot.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; name = bubble_mascot.png; path = "Apps/OurHoursiOS/Sources/Assets.xcassets/BubbleMascot.imageset/bubble_mascot.png"; sourceTree = SOURCE_ROOT; };
+		AA000002000000000000000E /* OurHoursiOSTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = OurHoursiOSTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
+		AA0000100000000000000001 /* Exceptions for "OurHoursWidget" folder in "OurHoursWidget" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+				OurHoursWidget.entitlements,
+			);
+			target = AA0000060000000000000003 /* OurHoursWidget */;
+		};
+/* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		AA0000030000000000000001 /* Sources */ = {
@@ -32,6 +89,19 @@
 			path = Sources;
 			sourceTree = "<group>";
 		};
+		AA0000030000000000000003 /* OurHoursWidget */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				AA0000100000000000000001 /* Exceptions for "OurHoursWidget" folder in "OurHoursWidget" target */,
+			);
+			path = OurHoursWidget;
+			sourceTree = "<group>";
+		};
+		AA0000030000000000000004 /* OurHoursiOSTests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = OurHoursiOSTests;
+			sourceTree = "<group>";
+		};
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -40,6 +110,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				AA0000010000000000000001 /* OurHoursCore in Frameworks */,
+				AA0000010000000000000003 /* OurHoursWidgetShared in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -48,6 +119,22 @@
 			buildActionMask = 2147483647;
 			files = (
 				AA0000010000000000000002 /* OurHoursCore in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		AA0000040000000000000003 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				AA0000010000000000000004 /* OurHoursWidgetShared in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		AA0000040000000000000004 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				AA000001000000000000000A /* OurHoursCore in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -60,6 +147,10 @@
 				AA0000020000000000000006 /* SPEC.md */,
 				AA0000050000000000000002 /* Apps */,
 				AA0000050000000000000005 /* Products */,
+				AA000002000000000000000A /* ZenMaruGothic-Regular.ttf */,
+				AA000002000000000000000B /* ZenMaruGothic-Medium.ttf */,
+				AA000002000000000000000C /* ZenMaruGothic-Bold.ttf */,
+				AA000002000000000000000D /* bubble_mascot.png */,
 			);
 			sourceTree = "<group>";
 		};
@@ -67,7 +158,9 @@
 			isa = PBXGroup;
 			children = (
 				AA0000050000000000000003 /* OurHoursiOS */,
+				AA0000030000000000000004 /* OurHoursiOSTests */,
 				AA0000050000000000000004 /* OurHoursMacPeer */,
+				AA0000030000000000000003 /* OurHoursWidget */,
 			);
 			path = Apps;
 			sourceTree = "<group>";
@@ -77,6 +170,7 @@
 			children = (
 				AA0000020000000000000003 /* Info.plist */,
 				AA0000020000000000000007 /* OurHoursiOS.entitlements */,
+				AA0000020000000000000008 /* OurHoursPlus.storekit */,
 				AA0000030000000000000001 /* Sources */,
 			);
 			path = OurHoursiOS;
@@ -97,6 +191,8 @@
 			children = (
 				AA0000020000000000000001 /* OurHoursiOS.app */,
 				AA0000020000000000000002 /* OurHoursMacPeer.app */,
+				AA0000020000000000000009 /* OurHoursWidget.appex */,
+				AA000002000000000000000E /* OurHoursiOSTests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -111,10 +207,12 @@
 				AA00000A0000000000000001 /* Sources */,
 				AA0000040000000000000001 /* Frameworks */,
 				AA00000B0000000000000001 /* Resources */,
+				AA00000F0000000000000001 /* Embed Foundation Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				AA0000110000000000000001 /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				AA0000030000000000000001 /* Sources */,
@@ -122,6 +220,7 @@
 			name = OurHoursiOS;
 			packageProductDependencies = (
 				AA0000070000000000000001 /* OurHoursCore */,
+				AA0000070000000000000003 /* OurHoursWidgetShared */,
 			);
 			productName = OurHoursiOS;
 			productReference = AA0000020000000000000001 /* OurHoursiOS.app */;
@@ -150,6 +249,53 @@
 			productReference = AA0000020000000000000002 /* OurHoursMacPeer.app */;
 			productType = "com.apple.product-type.application";
 		};
+		AA0000060000000000000003 /* OurHoursWidget */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = AA0000090000000000000004 /* Build configuration list for PBXNativeTarget "OurHoursWidget" */;
+			buildPhases = (
+				AA00000A0000000000000003 /* Sources */,
+				AA0000040000000000000003 /* Frameworks */,
+				AA00000B0000000000000003 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				AA0000030000000000000003 /* OurHoursWidget */,
+			);
+			name = OurHoursWidget;
+			packageProductDependencies = (
+				AA0000070000000000000004 /* OurHoursWidgetShared */,
+			);
+			productName = OurHoursWidget;
+			productReference = AA0000020000000000000009 /* OurHoursWidget.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+		AA0000060000000000000004 /* OurHoursiOSTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = AA0000090000000000000005 /* Build configuration list for PBXNativeTarget "OurHoursiOSTests" */;
+			buildPhases = (
+				AA00000A0000000000000004 /* Sources */,
+				AA0000040000000000000004 /* Frameworks */,
+				AA00000B0000000000000004 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				AA0000110000000000000002 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				AA0000030000000000000004 /* OurHoursiOSTests */,
+			);
+			name = OurHoursiOSTests;
+			packageProductDependencies = (
+				AA0000070000000000000005 /* OurHoursCore */,
+			);
+			productName = OurHoursiOSTests;
+			productReference = AA000002000000000000000E /* OurHoursiOSTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -162,9 +308,21 @@
 				TargetAttributes = {
 					AA0000060000000000000001 = {
 						CreatedOnToolsVersion = 26.1;
+						SystemCapabilities = {
+							com.apple.InAppPurchase = {
+								enabled = 1;
+							};
+						};
 					};
 					AA0000060000000000000002 = {
 						CreatedOnToolsVersion = 26.1;
+					};
+					AA0000060000000000000003 = {
+						CreatedOnToolsVersion = 26.1;
+					};
+					AA0000060000000000000004 = {
+						CreatedOnToolsVersion = 26.1;
+						TestTargetID = AA0000060000000000000001;
 					};
 				};
 			};
@@ -174,6 +332,7 @@
 			knownRegions = (
 				en,
 				ja,
+				"zh-Hant",
 				Base,
 			);
 			mainGroup = AA0000050000000000000001;
@@ -187,6 +346,8 @@
 			targets = (
 				AA0000060000000000000001 /* OurHoursiOS */,
 				AA0000060000000000000002 /* OurHoursMacPeer */,
+				AA0000060000000000000003 /* OurHoursWidget */,
+				AA0000060000000000000004 /* OurHoursiOSTests */,
 			);
 		};
 /* End PBXProject section */
@@ -200,6 +361,24 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		AA00000B0000000000000002 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		AA00000B0000000000000003 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				AA0000010000000000000006 /* ZenMaruGothic-Regular.ttf in Resources */,
+				AA0000010000000000000007 /* ZenMaruGothic-Medium.ttf in Resources */,
+				AA0000010000000000000008 /* ZenMaruGothic-Bold.ttf in Resources */,
+				AA0000010000000000000009 /* bubble_mascot.png in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		AA00000B0000000000000004 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -223,7 +402,34 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		AA00000A0000000000000003 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		AA00000A0000000000000004 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		AA0000110000000000000001 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = AA0000060000000000000003 /* OurHoursWidget */;
+			targetProxy = AA00000E0000000000000001 /* PBXContainerItemProxy */;
+		};
+		AA0000110000000000000002 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = AA0000060000000000000001 /* OurHoursiOS */;
+			targetProxy = AA00000E0000000000000002 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
 		AA00000D0000000000000001 /* Debug */ = {
@@ -349,7 +555,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIconDev;
 				CODE_SIGN_ENTITLEMENTS = Apps/OurHoursiOS/OurHoursiOS.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 9;
 				DEVELOPMENT_TEAM = V7XG8HDQL4;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = NO;
@@ -359,7 +565,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.1.0;
+				MARKETING_VERSION = 1.4.1;
 				PRODUCT_BUNDLE_IDENTIFIER = io.github.inazumimakoto.OurHours.dev;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
@@ -378,7 +584,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_ENTITLEMENTS = Apps/OurHoursiOS/OurHoursiOS.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 9;
 				DEVELOPMENT_TEAM = V7XG8HDQL4;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = NO;
@@ -388,7 +594,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.1.0;
+				MARKETING_VERSION = 1.4.1;
 				PRODUCT_BUNDLE_IDENTIFIER = io.github.inazumimakoto.OurHours;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
@@ -457,6 +663,106 @@
 			};
 			name = Release;
 		};
+		AA00000D0000000000000007 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = Apps/OurHoursWidget/OurHoursWidget.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 9;
+				DEVELOPMENT_TEAM = V7XG8HDQL4;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = Apps/OurHoursWidget/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.4.1;
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.inazumimakoto.OurHours.dev.widget;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		AA00000D0000000000000008 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = Apps/OurHoursWidget/OurHoursWidget.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 9;
+				DEVELOPMENT_TEAM = V7XG8HDQL4;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = Apps/OurHoursWidget/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.4.1;
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.inazumimakoto.OurHours.widget;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+		AA00000D0000000000000009 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 9;
+				DEVELOPMENT_TEAM = V7XG8HDQL4;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				MARKETING_VERSION = 1.4.1;
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.inazumimakoto.OurHours.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/OurHoursiOS.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/OurHoursiOS";
+			};
+			name = Debug;
+		};
+		AA00000D000000000000000A /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 9;
+				DEVELOPMENT_TEAM = V7XG8HDQL4;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				MARKETING_VERSION = 1.4.1;
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.inazumimakoto.OurHours.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/OurHoursiOS.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/OurHoursiOS";
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -487,6 +793,24 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
+		AA0000090000000000000004 /* Build configuration list for PBXNativeTarget "OurHoursWidget" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				AA00000D0000000000000007 /* Debug */,
+				AA00000D0000000000000008 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		AA0000090000000000000005 /* Build configuration list for PBXNativeTarget "OurHoursiOSTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				AA00000D0000000000000009 /* Debug */,
+				AA00000D000000000000000A /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
 /* End XCConfigurationList section */
 
 /* Begin XCLocalSwiftPackageReference section */
@@ -502,6 +826,18 @@
 			productName = OurHoursCore;
 		};
 		AA0000070000000000000002 /* OurHoursCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = OurHoursCore;
+		};
+		AA0000070000000000000003 /* OurHoursWidgetShared */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = OurHoursWidgetShared;
+		};
+		AA0000070000000000000004 /* OurHoursWidgetShared */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = OurHoursWidgetShared;
+		};
+		AA0000070000000000000005 /* OurHoursCore */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = OurHoursCore;
 		};

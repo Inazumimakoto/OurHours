@@ -20,6 +20,17 @@
 	<string>$(PRODUCT_BUNDLE_PACKAGE_TYPE)</string>
 	<key>CFBundleShortVersionString</key>
 	<string>$(MARKETING_VERSION)</string>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>io.github.inazumimakoto.OurHours</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>ourhours</string>
+			</array>
+		</dict>
+	</array>
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
@@ -28,12 +39,16 @@
 	<true/>
 	<key>NSBluetoothAlwaysUsageDescription</key>
 	<string>画面を閉じている間も、ペアのiPhoneが近くにあった日と時間をBluetoothで自動記録するために使用します。</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>思い出に追加する写真や動画を選び、保存済みの項目を確認するために使用します。</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>選んだ思い出の写真や動画を写真アプリへ保存します。</string>
 	<key>NSCameraUsageDescription</key>
 	<string>ペア設定用のQRコードを読み取るためにカメラを使用します。</string>
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
-	<string>Bluetoothが届きにくいバックグラウンド中も「一緒にいる時間」の取りこぼしを防ぐため、暗号化した位置滞在ログをペア間でのみ突き合わせて記録補完に使用します（現在地のリアルタイム共有や、滞在ログの地図表示は行いません）。</string>
+	<string>下の「常に」を選んでください。Bluetoothが届きにくいバックグラウンド中も「一緒にいる時間」の取りこぼしを防ぐため、暗号化した位置滞在ログをペア間でのみ突き合わせて記録補完に使用します（現在地のリアルタイム共有や、滞在ログの地図表示は行いません）。</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>Bluetoothの記録補完として、暗号化した位置滞在ログをペア間でのみ突き合わせて「一緒にいる時間」を正確に集計するために使用します（現在地のリアルタイム共有や、滞在ログの地図表示は行いません）。</string>
+	<string>下の「常に」を選んでください（「Appの使用中は許可」のあとに「常に許可」へ変更できます）。Bluetoothの記録補完として、暗号化した位置滞在ログをペア間でのみ突き合わせて「一緒にいる時間」を正確に集計するために使用します（現在地のリアルタイム共有や、滞在ログの地図表示は行いません）。</string>
 	<key>UIAppFonts</key>
 	<array>
 		<string>ZenMaruGothic-Regular.ttf</string>
@@ -48,6 +63,8 @@
 	<key>BGTaskSchedulerPermittedIdentifiers</key>
 	<array>
 		<string>io.github.inazumimakoto.OurHours.refresh</string>
+		<string>io.github.inazumimakoto.OurHours.processing</string>
+		<string>$(PRODUCT_BUNDLE_IDENTIFIER).mediaUpload.*</string>
 	</array>
 	<key>UIBackgroundModes</key>
 	<array>
@@ -55,6 +72,7 @@
 		<string>bluetooth-peripheral</string>
 		<string>fetch</string>
 		<string>location</string>
+		<string>processing</string>
 		<string>remote-notification</string>
 	</array>
 	<key>UILaunchScreen</key>

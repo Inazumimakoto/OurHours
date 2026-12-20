@@ -33,8 +33,10 @@ PREVIEW_SIZE = (264, 574)
 RAW_NAMES = (
     "raw_home.png",
     "raw_calendar.png",
-    "raw_gallery.png",
+    "raw_couple.png",
+    "raw_conquest.png",
     "raw_map.png",
+    "raw_gallery.png",
     "raw_customizer.png",
     "raw_dayDetail.png",
     "raw_pairing.png",
@@ -43,14 +45,16 @@ PANEL_NAMES = (
     "01_hero.png",
     "02_home.png",
     "03_calendar.png",
-    "04_album.png",
-    "05_map.png",
-    "06_customizer.png",
-    "07_timeline.png",
-    "08_pairing.png",
+    "04_couple.png",
+    "05_conquest.png",
+    "06_map.png",
+    "07_album.png",
+    "08_customizer.png",
+    "09_timeline.png",
+    "10_pairing.png",
 )
 PANORAMA_PREVIEW = "preview_panorama_1_2_3.png"
-ALL_PREVIEW = "preview_all_8.png"
+ALL_PREVIEW = "preview_all_10.png"
 
 
 def color_ramp(stops, length):
@@ -208,14 +212,48 @@ def bubbles(canvas, placements, opacity=1.0):
         canvas.alpha_composite(bubble, (x - bubble.width // 2, y - bubble.height // 2))
 
 
+# Keys are the original two-line headlines. A new panel must supply both translations.
+TRADITIONAL_COPY = {
+    ("2人の時間を", "自動で記録"): (("自動記錄", "相處時光"), None),
+    ("やりたいことも", "思い出もふたりで"): (("把兩人的心願", "一個個實現"), "寫下感想，用照片留住這一天"),
+    ("日本47都道府県も", "ふたりで制覇マップ"): (("一起走遍日本", "47 個都道府縣"), "也能在世界地圖上查看兩人的足跡"),
+    ("行った場所が", "思い出マップに"): (("走過的地方", "串成回憶地圖"), "跟著照片和地點標籤重遊舊地"),
+    ("旅行アルバムと", "写真・動画を共有"): (("旅行的照片和影片", "一起收藏"), "自動依行程整理成相簿"),
+    ("シャボン玉も", "ホームもきせかえ"): (("幫泡泡換造型", "裝飾兩人的首頁"), "完成任務、參加節慶活動，解鎖新造型"),
+    ("1分単位で編集", "写真もメモも1日に"): (("相處時間", "可調整到分鐘"), "為那天加張照片，留下一句話"),
+    ("QRコードで", "かんたんペア設定"): (("掃描 QR Code", "輕鬆配對"), "資料加密後，透過 iCloud 自動同步"),
+}
+
+
+@lru_cache(maxsize=1)
+def traditional_font():
+    # The path and collection index vary between macOS versions.
+    paths = [Path("/System/Library/Fonts/PingFang.ttc")]
+    paths.extend(Path("/System/Library/AssetsV2").glob("com_apple_MobileAsset_Font*/*.asset/AssetData/PingFang.ttc"))
+    for path in paths:
+        if not path.is_file():
+            continue
+        for index in range(64):
+            try:
+                face = ImageFont.truetype(str(path), 32, index=index)
+            except OSError:
+                break
+            if face.getname() == ("PingFang TC", "Semibold"):
+                return str(path), index
+    raise OSError("Install PingFang TC Semibold to render Traditional Chinese screenshots.")
+
+
 @lru_cache(maxsize=64)
-def font(weight, size):
+def font(weight, size, locale="ja"):
+    if locale == "zh-Hant":
+        path, index = traditional_font()
+        return ImageFont.truetype(path, size, index=index)
     return ImageFont.truetype(str(SOURCE / "Fonts" / f"ZenMaruGothic-{weight}.ttf"), size)
 
 
-def fitted_font(draw, copy, weight, max_size, max_width):
+def fitted_font(draw, copy, weight, max_size, max_width, locale="ja"):
     for size in range(max_size, 0, -1):
-        face = font(weight, size)
+        face = font(weight, size, locale)
         left, _, right, _ = draw.textbbox((0, 0), copy, font=face)
         if right - left <= max_width:
             return face
@@ -325,7 +363,9 @@ def thin_film_highlights(surface, mask, track, ends, radius):
     surface.alpha_composite(shine)
 
 
-def bubble_card(canvas, box, lines, seed, max_size, tint, subtitle=None):
+def bubble_card(canvas, box, lines, seed, max_size, tint, subtitle=None, locale="ja"):
+    if locale == "zh-Hant":
+        lines, subtitle = TRADITIONAL_COPY[lines]
     x, y, right, bottom = box
     width, height = (right - x) * SCALE, (bottom - y) * SCALE
     padding = 48 * SCALE
@@ -375,13 +415,13 @@ def bubble_card(canvas, box, lines, seed, max_size, tint, subtitle=None):
     thin_film_highlights(surface, mask, track, ends, radius)
 
     draw = ImageDraw.Draw(surface)
-    headline = fitted_font(draw, max(lines, key=len), "Bold", max_size * SCALE, width * 0.81)
+    headline = fitted_font(draw, max(lines, key=len), "Bold", max_size * SCALE, width * 0.81, locale)
     center_y = padding + height * (0.44 if subtitle else 0.50)
     leading = headline.size * 1.22
     for index, copy in enumerate(lines):
         centered_text(draw, (size[0] / 2, center_y + (index - 0.5) * leading), copy, headline)
     if subtitle:
-        chip_font = fitted_font(draw, subtitle, "Bold", 43 * SCALE, width * 0.73)
+        chip_font = fitted_font(draw, subtitle, "Bold", 43 * SCALE, width * 0.73, locale)
         chip_half_width = draw.textlength(subtitle, font=chip_font) / 2 + 32 * SCALE
         chip_x, chip_y = size[0] / 2, padding + 0.74 * height
         chip = (chip_x - chip_half_width, chip_y - 34 * SCALE,
@@ -564,7 +604,7 @@ def mascot(canvas, center, diameter, pink=False):
     canvas.alpha_composite(avatar, (center[0] - side // 2, center[1] - side // 2))
 
 
-def panorama(home, calendar):
+def panorama(home, calendar, locale="ja"):
     canvas = sky(3 * WIDTH, SKY)
     bubbles(canvas, (
         (82, 100, 156, 25), (286, 89, 52, 114), (498, 150, 93, 30),
@@ -590,7 +630,7 @@ def panorama(home, calendar):
         (3788, 2637, 143, 161), (3955, 2845, 302, 131), (3270, 2822, 122, 10),
     ), opacity=0.79)
     bubble_card(canvas, (100, 236, 1220, 941), ("2人の時間を", "自動で記録"),
-                seed=1.8, max_size=150, tint="#FFCEE8")
+                seed=1.8, max_size=150, tint="#FFCEE8", locale=locale)
     # Keep the calendar's last row above the foreground phone's titanium edge.
     phone(canvas, calendar, 1060, (3727, 665), lean=-27)
     phone(canvas, home, 1060, (1762, 1005), lean=26)
@@ -615,6 +655,7 @@ def standalone_panel(
     flip_bubbles=False,
     phone_width=980,
     phone_top_y=895,
+    locale="ja",
 ):
     canvas = sky(WIDTH, palette)
     placements = (
@@ -639,6 +680,7 @@ def standalone_panel(
         max_size=108,
         tint=tint,
         subtitle=subtitle,
+        locale=locale,
     )
     phone(canvas, screen, phone_width, (660, phone_top_y))
     return canvas.convert("RGB")
@@ -653,32 +695,34 @@ def preview(panels, gap=0):
     return strip
 
 
-def render(raw_dir, out_dir, also_1206_dir=None, preview_dir=None):
+def render(raw_dir, out_dir, also_1206_dir=None, preview_dir=None, locale="ja"):
     missing = [name for name in RAW_NAMES if not (raw_dir / name).is_file()]
     if missing:
         raise FileNotFoundError(f"Missing simulator PNGs in {raw_dir}: {', '.join(missing)}")
-    home, calendar, gallery, map_screen, customizer, day_detail, pairing = (
+    home, calendar, couple, conquest, map_screen, gallery, customizer, day_detail, pairing = (
         normalized_screen(raw_dir / name) for name in RAW_NAMES
     )
 
-    panels = panorama(home, calendar)
+    panels = panorama(home, calendar, locale)
     panels.extend((
         standalone_panel(
-            gallery,
-            lines=("旅行アルバムと", "写真・動画を共有"),
-            subtitle="予定と自動でまとまる",
-            seed=1.1,
-            tint="#FFD6EC",
-            palette=("#FFE5D2", "#FCEAE2", "#F7E6F4"),
+            couple,
+            locale=locale,
+            lines=("やりたいことも", "思い出もふたりで"),
+            subtitle="達成したら写真と感想を残せる",
+            seed=1.9,
+            tint="#FFCEE8",
+            palette=("#FFE3D6", "#FCEAF0", "#F5E8FF"),
             flip_bubbles=False,
             phone_width=980,
             phone_top_y=895,
         ),
         standalone_panel(
-            map_screen,
-            lines=("行った場所が", "思い出マップに"),
-            subtitle="写真と場所タグで振り返る",
-            seed=2.4,
+            conquest,
+            locale=locale,
+            lines=("日本47都道府県も", "ふたりで制覇マップ"),
+            subtitle="訪れた都道府県と世界地図を記録",
+            seed=2.8,
             tint="#CBE9FF",
             palette=("#EAF4FF", "#F4ECF9", "#FFEADB"),
             flip_bubbles=True,
@@ -686,9 +730,34 @@ def render(raw_dir, out_dir, also_1206_dir=None, preview_dir=None):
             phone_top_y=885,
         ),
         standalone_panel(
+            map_screen,
+            locale=locale,
+            lines=("行った場所が", "思い出マップに"),
+            subtitle="写真と場所タグで振り返る",
+            seed=2.4,
+            tint="#D5F0E3",
+            palette=("#E7F7EE", "#F2F0FF", "#FFEBD8"),
+            flip_bubbles=False,
+            phone_width=960,
+            phone_top_y=885,
+        ),
+        standalone_panel(
+            gallery,
+            locale=locale,
+            lines=("旅行アルバムと", "写真・動画を共有"),
+            subtitle="予定と自動でまとまる",
+            seed=1.1,
+            tint="#FFD6EC",
+            palette=("#FFE5D2", "#FCEAE2", "#F7E6F4"),
+            flip_bubbles=True,
+            phone_width=980,
+            phone_top_y=895,
+        ),
+        standalone_panel(
             customizer,
-            lines=("シャボン玉を", "じぶん好みにきせかえ"),
-            subtitle="時間や季節イベントで解放",
+            locale=locale,
+            lines=("シャボン玉も", "ホームもきせかえ"),
+            subtitle="ミッションや季節イベントで解放",
             seed=4.2,
             tint="#E4D3FF",
             palette=("#F8E4F3", "#ECE8FF", "#FFE8DA"),
@@ -698,6 +767,7 @@ def render(raw_dir, out_dir, also_1206_dir=None, preview_dir=None):
         ),
         standalone_panel(
             day_detail,
+            locale=locale,
             lines=("1分単位で編集", "写真もメモも1日に"),
             subtitle=None,
             seed=0.6,
@@ -709,6 +779,7 @@ def render(raw_dir, out_dir, also_1206_dir=None, preview_dir=None):
         ),
         standalone_panel(
             pairing,
+            locale=locale,
             lines=("QRコードで", "かんたんペア設定"),
             subtitle="暗号化してiCloudで自動同期",
             seed=3.6,
@@ -737,8 +808,28 @@ def render(raw_dir, out_dir, also_1206_dir=None, preview_dir=None):
 
 
 def mock_screens(raw_dir):
-    titles = ("", "カレンダー", "アルバム", "思い出マップ", "シャボン玉きせかえ", "11月15日（日）", "ペア設定")
-    backgrounds = ("#FCE8DC", "#C3CFF8", "#F9E9F2", "#DDECFB", "#ECE3FF", "#C3CDF5", "#CED7FA")
+    titles = (
+        "",
+        "カレンダー",
+        "ふたり",
+        "ふたりで制覇マップ",
+        "思い出マップ",
+        "アルバム",
+        "シャボン玉きせかえ",
+        "11月15日（日）",
+        "ペア設定",
+    )
+    backgrounds = (
+        "#FCE8DC",
+        "#C3CFF8",
+        "#FCE9EE",
+        "#DFEEFF",
+        "#DDECFB",
+        "#F9E9F2",
+        "#ECE3FF",
+        "#C3CDF5",
+        "#CED7FA",
+    )
     rng = random.Random(42)
     for index, (name, title, background) in enumerate(zip(RAW_NAMES, titles, backgrounds)):
         base = Image.new("RGBA", SIZE, background)
@@ -781,6 +872,23 @@ def mock_screens(raw_dir):
                 centered_text(draw, (x, y), str(day + 1), font("Bold", 53))
             captions = ()
         elif index == 2:
+            draw.rounded_rectangle((90, 400, 1230, 720), radius=54, fill="#FFFAFD")
+            centered_text(draw, (660, 560), "やりたいことリスト · 4件", font("Bold", 50))
+            for row in range(3):
+                gy = 780 + row * 280
+                draw.rounded_rectangle((90, gy, 1230, gy + 240), radius=48, fill="#FFFAFD")
+            captions = ()
+        elif index == 3:
+            draw.rounded_rectangle((90, 380, 1230, 1450), radius=54, fill="#FFFAFD")
+            centered_text(draw, (660, 520), "日本 8 / 47 都道府県", font("Bold", 56))
+            draw.rounded_rectangle((90, 1510, 1230, 2360), radius=54, fill="#EAF5FF")
+            captions = ()
+        elif index == 4:
+            draw.rounded_rectangle((72, 380, 1248, 2500), radius=56, fill="#DDEFE2")
+            draw.rounded_rectangle((120, 1880, 1200, 2400), radius=52, fill="#FFFAFD")
+            centered_text(draw, (660, 2140), "横浜みなとみらい", font("Bold", 52))
+            captions = ()
+        elif index == 5:
             draw.rounded_rectangle((72, 420, 636, 760), radius=48, fill="#FFFAFD")
             centered_text(draw, (354, 590), "箱根温泉旅行", font("Bold", 44))
             draw.rounded_rectangle((684, 420, 1248, 760), radius=48, fill="#FFFAFD")
@@ -790,19 +898,14 @@ def mock_screens(raw_dir):
                     gx, gy = 72 + col * 400, 860 + row * 400
                     draw.rounded_rectangle((gx, gy, gx + 372, gy + 372), radius=36, fill="#FFE2EC")
             captions = ()
-        elif index == 3:
-            draw.rounded_rectangle((72, 380, 1248, 2500), radius=56, fill="#DDEFE2")
-            draw.rounded_rectangle((120, 1880, 1200, 2400), radius=52, fill="#FFFAFD")
-            centered_text(draw, (660, 2140), "横浜みなとみらい", font("Bold", 52))
-            captions = ()
-        elif index == 4:
+        elif index == 6:
             mascot(base, (660, 820), 420)
             for row in range(3):
                 for col in range(3):
                     gx, gy = 72 + col * 400, 1260 + row * 390
                     draw.rounded_rectangle((gx, gy, gx + 372, gy + 350), radius=40, fill="#FFFAFD")
             captions = ()
-        elif index == 5:
+        elif index == 7:
             centered_text(draw, (660, 432), "8時間30分", font("Bold", 105))
             draw.rounded_rectangle((90, 572, 1230, 760), radius=54, fill="#FFFAFC")
             centered_text(draw, (660, 665), "ランチしてから夕方の映画を観た！", font("Medium", 46))
@@ -855,12 +958,12 @@ def validate_outputs(out_dir, expected_size, check_previews=True, preview_dir=No
                                       PREVIEW_SIZE[1] + 2 * gap), path
 
 
-def self_test(out_dir):
+def self_test(out_dir, locale="ja"):
     with TemporaryDirectory(prefix="ourhours-raw-") as raw_dir:
         raw_dir = Path(raw_dir)
         out_1206 = out_dir / "1206x2622"
         mock_screens(raw_dir)
-        render(raw_dir, out_dir, also_1206_dir=out_1206)
+        render(raw_dir, out_dir, also_1206_dir=out_1206, locale=locale)
     validate_outputs(out_dir, SIZE, check_previews=True)
     validate_outputs(out_1206, SIZE_1206, check_previews=False)
 
@@ -872,6 +975,7 @@ def main():
     parser.add_argument("--also-1206-dir", type=Path, help="optional directory for 1206x2622 screenshots")
     parser.add_argument("--preview-dir", type=Path, help="optional separate directory for preview strips")
     parser.add_argument("--self-test", action="store_true", help="render and validate synthetic captures")
+    parser.add_argument("--locale", choices=("ja", "zh-Hant"), default="ja", help="caption language, matching the simulator captures")
     args = parser.parse_args()
     if args.self_test:
         if args.raw_dir is not None:
@@ -884,9 +988,9 @@ def main():
 
     try:
         if args.self_test:
-            self_test(out_dir)
+            self_test(out_dir, args.locale)
         else:
-            render(args.raw_dir, out_dir, also_1206_dir=args.also_1206_dir, preview_dir=args.preview_dir)
+            render(args.raw_dir, out_dir, also_1206_dir=args.also_1206_dir, preview_dir=args.preview_dir, locale=args.locale)
             validate_outputs(out_dir, SIZE, check_previews=True, preview_dir=args.preview_dir)
             if args.also_1206_dir is not None:
                 validate_outputs(args.also_1206_dir, SIZE_1206, check_previews=False)

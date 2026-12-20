@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="184.32" height="184.32" viewBox="0 0 184.32 184.32">
+  <g transform="translate(28.16, 28.16)">
+    <path d="M 34.50 74.52 C 32.48 73.00, 29.90 71.14, 29.90 68.94 C 29.90 67.08, 33.76 66.91, 34.50 69.62 C 35.24 66.91, 39.10 67.08, 39.10 68.94 C 39.10 71.14, 36.52 73.00, 34.50 74.52 Z" fill="#FF598C" stroke="#FFFFFF" stroke-width="1.2" stroke-linejoin="round"/>
+    <path d="M 93.50 74.52 C 91.48 73.00, 88.90 71.14, 88.90 68.94 C 88.90 67.08, 92.76 66.91, 93.50 69.62 C 94.24 66.91, 98.10 67.08, 98.10 68.94 C 98.10 71.14, 95.52 73.00, 93.50 74.52 Z" fill="#FF598C" stroke="#FFFFFF" stroke-width="1.2" stroke-linejoin="round"/>
+    <circle cx="32.5" cy="69.5" r="1.0" fill="#FFFFFF" fill-opacity="0.8"/>
+    <circle cx="91.5" cy="69.5" r="1.0" fill="#FFFFFF" fill-opacity="0.8"/>
+  </g>
+</svg>

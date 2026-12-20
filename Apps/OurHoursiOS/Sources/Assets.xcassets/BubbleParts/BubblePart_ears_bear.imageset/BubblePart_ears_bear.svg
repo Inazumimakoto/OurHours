@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="184.32" height="184.32" viewBox="0 0 184.32 184.32">
+  <defs>
+    <linearGradient id="bearOut" x1="10%" y1="0%" x2="90%" y2="100%">
+      <stop offset="0%" stop-color="#F2CCA4"/>
+      <stop offset="60%" stop-color="#DCA574"/>
+      <stop offset="100%" stop-color="#BF8251"/>
+    </linearGradient>
+    <radialGradient id="bearIn" cx="45%" cy="42%" r="60%">
+      <stop offset="0%" stop-color="#FFF5E8"/>
+      <stop offset="75%" stop-color="#FBE0C2"/>
+      <stop offset="100%" stop-color="#ECC197"/>
+    </radialGradient>
+  </defs>
+  <g transform="translate(28.16, 28.16)">
+    <g>
+      <path d="M 42 16 C 40 6, 30 1, 21 5 C 12 8, 10 19, 14 27 C 18 35, 29 37, 37 32 Z" fill="url(#bearOut)" stroke="#7A5236" stroke-width="2.2" stroke-linejoin="round"/>
+      <path d="M 35 19 C 33 12, 26 10, 21 13 C 17 16, 17 23, 21 27 C 25 30, 32 28, 35 24 Z" fill="url(#bearIn)"/>
+      <path d="M 21 8 Q 27 6 32 9" fill="none" stroke="#FFFFFF" stroke-opacity="0.55" stroke-width="1.7" stroke-linecap="round"/>
+    </g>
+    <g transform="translate(128, 0) scale(-1, 1)">
+      <path d="M 42 16 C 40 6, 30 1, 21 5 C 12 8, 10 19, 14 27 C 18 35, 29 37, 37 32 Z" fill="url(#bearOut)" stroke="#7A5236" stroke-width="2.2" stroke-linejoin="round"/>
+      <path d="M 35 19 C 33 12, 26 10, 21 13 C 17 16, 17 23, 21 27 C 25 30, 32 28, 35 24 Z" fill="url(#bearIn)"/>
+      <path d="M 21 8 Q 27 6 32 9" fill="none" stroke="#FFFFFF" stroke-opacity="0.55" stroke-width="1.7" stroke-linecap="round"/>
+    </g>
+  </g>
+</svg>

@@ -1,5 +1,7 @@
 import CloudKit
 import Foundation
+import ImageIO
+import UniformTypeIdentifiers
 import os
 import OSLog
 import OurHoursCore
@@ -42,6 +44,14 @@ struct PairSpaceResolutionResult: Sendable {
     let discoveredShareURL: String?
 }
 
+struct PairZoneChangeSummary: Sendable {
+    let hasJournalChanges: Bool
+    let changedLocationRecordNames: Set<String>
+    let hasAssetChanges: Bool
+    let serverChangeToken: CKServerChangeToken?
+    let tokenExpired: Bool
+}
+
 enum CloudKitPairSpaceError: LocalizedError {
     case missingResult
     case unexpectedShare
@@ -49,9 +59,9 @@ enum CloudKitPairSpaceError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .missingResult: "CloudKit の処理結果を取得できませんでした"
-        case .unexpectedShare: "このペアに対応する共有スペースを確認できませんでした"
-        case .missingAsset: "共有スペースのファイルを読み込めませんでした"
+        case .missingResult: OHText("CloudKit の処理結果を取得できませんでした", "無法取得 CloudKit 的處理結果")
+        case .unexpectedShare: OHText("このペアに対応する共有スペースを確認できませんでした", "找不到這組配對的共享空間")
+        case .missingAsset: OHText("共有スペースのファイルを読み込めませんでした", "無法讀取共享空間中的檔案")
         }
     }
 }
@@ -81,7 +91,7 @@ actor CloudKitPairSpace {
         subsystem: Bundle.main.bundleIdentifier ?? "io.github.inazumimakoto.OurHours",
         category: "PairSpace"
     )
-    private static let signInMessage = "iCloud にサインインすると共有スペースを利用できます"
+    private static let signInMessage = OHText("iCloud にサインインすると共有スペースを利用できます", "登入 iCloud 即可使用共享空間")
     private var cache: [CacheKey: CacheEntry] = [:]
     private var cacheGeneration = 0
 
@@ -102,7 +112,7 @@ actor CloudKitPairSpace {
 
     func resolveContext(for config: PairConfiguration) async -> PairSpaceResolutionResult {
         guard config.sharedSecret.count == 32, config.keyEpoch >= 1 else {
-            return Self.unresolved(.failed("ペア設定が不正です"))
+            return Self.unresolved(.failed(OHText("ペア設定が不正です", "配對設定無效")))
         }
 
         let key = CacheKey(config)
@@ -111,6 +121,7 @@ actor CloudKitPairSpace {
             guard try await container.accountStatus() == .available else {
                 return Self.unresolved(.unavailable(Self.signInMessage))
             }
+            try Task.checkCancellation()
             if var entry = cache[key], entry.config.matchesCredentials(of: config) {
                 guard entry.context.needsMaintenance else { return entry.result }
                 entry.config = config
@@ -131,8 +142,9 @@ actor CloudKitPairSpace {
             } else if let participantContext = try await resolveParticipantContext(config: config, zoneName: zoneName) {
                 context = participantContext
             } else {
-                return Self.unresolved(.unavailable("パートナーの共有準備を待っています"))
+                return Self.unresolved(.unavailable(OHText("パートナーの共有準備を待っています", "正在等另一半完成共享設定")))
             }
+            try Task.checkCancellation()
             return await connect(context, config: config, generation: generation)
         } catch let error as CKError where error.code == .notAuthenticated {
             return Self.unresolved(.unavailable(Self.signInMessage))
@@ -168,7 +180,7 @@ actor CloudKitPairSpace {
             share = existingShare
         } else {
             share = CKShare(recordZoneID: zoneID)
-            share[CKShare.SystemFieldKey.title] = "OurHours ふたりの記録" as CKRecordValue
+            share[CKShare.SystemFieldKey.title] = OHText("OurHours ふたりの記録", "OurHours 兩人的紀錄") as CKRecordValue
         }
 
         let savedShare: CKShare
@@ -407,6 +419,94 @@ actor CloudKitPairSpace {
         return try record(from: records[id])
     }
 
+    func fetchZoneChanges(
+        in context: PairSpaceContext, since token: CKServerChangeToken?
+    ) async throws -> PairZoneChangeSummary {
+        let db = database(for: context.scope)
+        var currentToken = token
+        var hasJournalChanges = false
+        var changedLocationRecordNames: Set<String> = []
+        var hasAssetChanges = false
+        var moreComing: Bool
+        do {
+            repeat {
+                try Task.checkCancellation()
+                let page = try await db.recordZoneChanges(inZoneWith: context.zoneID, since: currentToken, desiredKeys: [])
+                try Task.checkCancellation()
+                for result in page.modificationResultsByID.values {
+                    // A failed result cannot be classified safely. Keep the old checkpoint.
+                    let record = try result.get().record
+                    switch record.recordType {
+                    case "PairSharedJournal": hasJournalChanges = true
+                    case "PairDayPresence": changedLocationRecordNames.insert(record.recordID.recordName)
+                    case "PairEncryptedAsset": hasAssetChanges = true
+                    default: break
+                    }
+                }
+                for deletion in page.deletions {
+                    switch deletion.recordType {
+                    case "PairSharedJournal": hasJournalChanges = true
+                    case "PairEncryptedAsset": hasAssetChanges = true
+                    default: changedLocationRecordNames.insert(deletion.recordID.recordName)
+                    }
+                }
+                currentToken = page.changeToken
+                moreComing = page.moreComing
+            } while moreComing
+        } catch where Self.isChangeTokenExpired(error) {
+            return PairZoneChangeSummary(
+                hasJournalChanges: false, changedLocationRecordNames: [], hasAssetChanges: false,
+                serverChangeToken: nil, tokenExpired: true
+            )
+        }
+        return PairZoneChangeSummary(
+            hasJournalChanges: hasJournalChanges, changedLocationRecordNames: changedLocationRecordNames,
+            hasAssetChanges: hasAssetChanges, serverChangeToken: currentToken, tokenExpired: false
+        )
+    }
+
+    private static func isChangeTokenExpired(_ error: any Error) -> Bool {
+        guard let error = error as? CKError else { return false }
+        switch error.code {
+        case .changeTokenExpired: return true
+        case .partialFailure: return error.partialErrorsByItemID?.values.contains(where: isChangeTokenExpired) == true
+        default: return false
+        }
+    }
+
+    private static func zoneChangeTokenPrefix(for config: PairConfiguration) -> String {
+        "ourhours.zoneChangeToken.\(config.pairID.uuidString).e\(config.keyEpoch)."
+    }
+
+    private static func zoneChangeTokenKey(for config: PairConfiguration, context: PairSpaceContext) -> String {
+        let scope = context.scope == .privateDB ? "private" : "shared"
+        return zoneChangeTokenPrefix(for: config) + "\(scope).\(context.zoneID.zoneName).\(context.zoneID.ownerName)"
+    }
+
+    @MainActor
+    static func loadZoneChangeToken(for config: PairConfiguration, context: PairSpaceContext) -> CKServerChangeToken? {
+        let key = zoneChangeTokenKey(for: config, context: context)
+        guard let data = UserDefaults.standard.data(forKey: key) else { return nil }
+        return try? NSKeyedUnarchiver.unarchivedObject(ofClass: CKServerChangeToken.self, from: data)
+    }
+
+    @MainActor
+    static func saveZoneChangeToken(_ token: CKServerChangeToken?, for config: PairConfiguration, context: PairSpaceContext) {
+        guard let token, let data = try? NSKeyedArchiver.archivedData(withRootObject: token, requiringSecureCoding: true) else {
+            return
+        }
+        UserDefaults.standard.set(data, forKey: zoneChangeTokenKey(for: config, context: context))
+    }
+
+    @MainActor
+    static func clearZoneChangeTokens(for config: PairConfiguration) {
+        let defaults = UserDefaults.standard
+        let prefix = zoneChangeTokenPrefix(for: config)
+        for key in defaults.dictionaryRepresentation().keys where key.hasPrefix(prefix) {
+            defaults.removeObject(forKey: key)
+        }
+    }
+
     static func record(from result: Result<CKRecord, any Error>?) throws -> CKRecord? {
         guard let result else { throw CloudKitPairSpaceError.missingResult }
         do {
@@ -489,84 +589,209 @@ actor CloudKitPairSpace {
         }
     }
 
-    private struct AssetUploadState: Sendable {
-        var recordError: (any Error)?
-        var resumed = false
+    struct AssetUpload: Sendable {
+        let kind: PairAssetKind
+        let id: UUID
+        let file: URL
+        var thumbnail: URL? = nil
+        var token: String { "\(kind.rawValue):\(id.uuidString)" }
     }
 
-    func saveEncryptedAsset(
-        _ plaintext: Data,
-        kind: PairAssetKind,
-        assetID: UUID,
-        config: PairConfiguration,
-        context: PairSpaceContext,
-        onProgress: (@Sendable (Double) -> Void)? = nil
-    ) async throws {
-        let id = try assetRecordID(kind, assetID, config: config, context: context)
-        let encrypted = try PairSpaceCrypto.encryptAssetData(plaintext, kind: kind, assetID: assetID, using: config)
-        let tempURL = FileManager.default.temporaryDirectory.appendingPathComponent("oha-\(UUID().uuidString).bin")
-        defer { try? FileManager.default.removeItem(at: tempURL) }
-        try encrypted.write(to: tempURL, options: .atomic)
+    // A production container can still have the original, asset-only schema.
+    // Retry only rejected records, never an acknowledged write or a network failure.
+    static func rejectsPreviewField(_ error: Error) -> Bool {
+        guard let error = error as? CKError else { return false }
+        switch error.code {
+        case .invalidArguments, .serverRejectedRequest, .constraintViolation: return true
+        default: return false
+        }
+    }
 
-        let record = CKRecord(recordType: "PairEncryptedAsset", recordID: id)
-        record["asset"] = CKAsset(fileURL: tempURL)
-        record["kind"] = kind.rawValue as CKRecordValue
-        record["updatedAt"] = Date.now as CKRecordValue
-        record["schemaVersion"] = NSNumber(value: 1)
+    private struct PreparedUpload: Sendable {
+        let item: AssetUpload
+        let file: URL
+        let preview: Data?
+    }
 
-        let db = database(for: context.scope)
-        guard let onProgress else {
-            try await Self.saveRecords([record], savePolicy: .allKeys, in: db)
-            return
+    nonisolated static func encryptedPreview(cached: Data?, original: Data, id: UUID, config: PairConfiguration) throws -> Data? {
+        let limit = 48 * 1024
+        func encrypt(_ jpeg: Data) throws -> Data? {
+            let bytes = try PairSpaceCrypto.encryptThumbnailData(jpeg, kind: .dayPhoto, assetID: id, using: config)
+            return bytes.count <= limit ? bytes : nil
         }
 
-        let stateLock = OSAllocatedUnfairLock(initialState: AssetUploadState())
-        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, any Error>) in
-            let operation = CKModifyRecordsOperation(recordsToSave: [record], recordIDsToDelete: nil)
-            operation.savePolicy = .allKeys
-            operation.isAtomic = false
-            operation.qualityOfService = .userInitiated
-            operation.perRecordProgressBlock = { _, progress in
-                onProgress(min(1.0, max(0.0, progress)))
+        if let cached, cached.count <= limit,
+           let source = CGImageSourceCreateWithData(cached as CFData, nil),
+           CGImageSourceGetType(source) as String? == UTType.jpeg.identifier,
+           let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+           let width = properties[kCGImagePropertyPixelWidth] as? Int,
+           let height = properties[kCGImagePropertyPixelHeight] as? Int, max(width, height) <= 384,
+           CGImageSourceCreateImageAtIndex(source, 0, [kCGImageSourceShouldCacheImmediately: true] as CFDictionary) != nil,
+           CGImageSourceGetStatusAtIndex(source, 0) == .statusComplete,
+           let encrypted = try encrypt(cached) {
+            return encrypted
+        }
+        guard let generated = PhotoMetadataProcessor.inlineThumbnail(from: original) else { return nil }
+        return try encrypt(generated)
+    }
+
+    private nonisolated static func prepare(_ item: AssetUpload, file: URL, config: PairConfiguration) throws -> PreparedUpload {
+        try Task.checkCancellation()
+        let data = try Data(contentsOf: item.file, options: .mappedIfSafe)
+        let encrypted = try PairSpaceCrypto.encryptAssetData(data, kind: item.kind, assetID: item.id, using: config)
+        try Task.checkCancellation()
+        try encrypted.write(to: file)
+        var preview: Data?
+        if item.kind == .dayPhoto {
+            let existing = item.thumbnail.flatMap { try? Data(contentsOf: $0) }
+            preview = try encryptedPreview(cached: existing, original: data, id: item.id, config: config)
+        }
+        return PreparedUpload(item: item, file: file, preview: preview)
+    }
+
+    func saveEncryptedAssetsBatch(
+        _ batch: [AssetUpload], config: PairConfiguration, context: PairSpaceContext,
+        interactive: Bool,
+        onVideoProgress: @escaping @Sendable (Double) -> Void,
+        didSave: @escaping @Sendable (String) -> Void
+    ) async throws {
+        let files = batch.map { _ in URL.temporaryDirectory.appendingPathComponent("oha-\(UUID()).bin") }
+        defer { for file in files { try? FileManager.default.removeItem(at: file) } }
+        let prepared = try await withThrowingTaskGroup(of: PreparedUpload.self) { group in
+            var result: [PreparedUpload] = []
+            for (index, item) in batch.enumerated() {
+                if index >= 2, let ready = try await group.next() { result.append(ready) }
+                let file = files[index]
+                group.addTask(priority: interactive ? .userInitiated : .utility) {
+                    try Self.prepare(item, file: file, config: config)
+                }
             }
-            operation.perRecordSaveBlock = { _, saveResult in
-                if case let .failure(error) = saveResult {
-                    stateLock.withLock { state in
-                        if state.recordError == nil || Self.isServerRecordChanged(error) {
-                            state.recordError = error
+            for try await ready in group { result.append(ready) }
+            return result
+        }
+        try await sendPrepared(prepared, config: config, context: context, interactive: interactive,
+                               includePreview: true, onVideoProgress: onVideoProgress, didSave: didSave)
+    }
+
+    private func sendPrepared(_ prepared: [PreparedUpload], config: PairConfiguration, context: PairSpaceContext,
+                              interactive: Bool, includePreview: Bool,
+                              onVideoProgress: @escaping @Sendable (Double) -> Void,
+                              didSave: @escaping @Sendable (String) -> Void) async throws {
+        var records: [CKRecord] = []
+        var tokens: [CKRecord.ID: String] = [:]
+        for entry in prepared {
+            try Task.checkCancellation()
+            let item = entry.item
+            let id = try assetRecordID(item.kind, item.id, config: config, context: context)
+            let record = CKRecord(recordType: "PairEncryptedAsset", recordID: id)
+            record["asset"] = CKAsset(fileURL: entry.file)
+            if includePreview, let preview = entry.preview { record["thumbnail"] = preview as CKRecordValue }
+            record["kind"] = item.kind.rawValue as CKRecordValue
+            record["updatedAt"] = Date.now as CKRecordValue
+            record["schemaVersion"] = NSNumber(value: 1)
+            records.append(record)
+            tokens[id] = item.token
+        }
+        let operation = CKModifyRecordsOperation(recordsToSave: records)
+        operation.savePolicy = .allKeys
+        operation.isAtomic = false
+        operation.qualityOfService = interactive ? .userInitiated : .utility
+        if prepared.count == 1, prepared.first?.item.kind == .dayVideo {
+            operation.perRecordProgressBlock = { @Sendable _, fraction in onVideoProgress(min(1, max(0, fraction))) }
+        }
+        operation.perRecordSaveBlock = { @Sendable [tokens] id, result in
+            if case .success = result, let token = tokens[id] { didSave(token) }
+        }
+        let db = database(for: context.scope)
+        do {
+            try await withTaskCancellationHandler {
+                try await withCheckedThrowingContinuation { continuation in
+                    operation.modifyRecordsResultBlock = { @Sendable result in continuation.resume(with: result) }
+                    db.add(operation)
+                }
+            } onCancel: { operation.cancel() }
+        } catch {
+            guard includePreview, !Task.isCancelled else { throw error }
+            let partial = (error as? CKError)?.partialErrorsByItemID
+            let rejected = Set(records.compactMap { record -> String? in
+                guard record["thumbnail"] != nil,
+                      Self.rejectsPreviewField(partial?[record.recordID] ?? error) else { return nil }
+                return tokens[record.recordID]
+            })
+            guard !rejected.isEmpty else { throw error }
+            try await sendPrepared(prepared.filter { rejected.contains($0.item.token) },
+                config: config, context: context, interactive: interactive, includePreview: false,
+                onVideoProgress: onVideoProgress, didSave: didSave)
+            if let partial, partial.count > rejected.count { throw error }
+        }
+    }
+
+    enum FetchedAssetResult: Sendable {
+        case data(UUID, Data)
+        case legacyMissingThumbnail(UUID)
+        case decryptionFailed(UUID)
+        case transientFailure(UUID)
+    }
+
+    // Classify every record outcome so callers can distinguish legacy records, decryption errors, and transient failures.
+    func fetchAssets(
+        _ ids: [UUID], kind: PairAssetKind, thumbnails: Bool, urgent: Bool,
+        config: PairConfiguration, context: PairSpaceContext
+    ) throws -> AsyncStream<FetchedAssetResult> {
+        let lookup = try Dictionary(uniqueKeysWithValues: ids.map {
+            (try assetRecordID(kind, $0, config: config, context: context), $0)
+        })
+        let db = database(for: context.scope)
+        return AsyncStream { stream in
+            let operation = CKFetchRecordsOperation(recordIDs: Array(lookup.keys))
+            operation.desiredKeys = thumbnails ? ["thumbnail"] : ["asset"]
+            operation.qualityOfService = urgent ? .userInitiated : .utility
+            operation.perRecordResultBlock = { recordID, result in
+                guard let id = lookup[recordID] else { return }
+                switch result {
+                case .failure(let error):
+                    if thumbnails && Self.rejectsPreviewField(error) {
+                        stream.yield(.legacyMissingThumbnail(id))
+                    } else if !Self.isAlreadyDeleted(error) {
+                        stream.yield(.transientFailure(id))
+                    }
+                    return
+                case .success(let record):
+                    do {
+                        if thumbnails {
+                            guard record["thumbnail"] != nil else {
+                                stream.yield(.legacyMissingThumbnail(id))
+                                return
+                            }
+                            guard let bytes = record["thumbnail"] as? Data else {
+                                stream.yield(.decryptionFailed(id))
+                                return
+                            }
+                            let jpeg = try PairSpaceCrypto.decryptThumbnailData(bytes, kind: kind, assetID: id, using: config)
+                            stream.yield(.data(id, jpeg))
+                        } else if let url = (record["asset"] as? CKAsset)?.fileURL {
+                            let data = try PairSpaceCrypto.decryptAssetData(Data(contentsOf: url), kind: kind, assetID: id, using: config)
+                            stream.yield(.data(id, data))
+                        } else {
+                            stream.yield(.transientFailure(id))
                         }
+                    } catch {
+                        // Never persist unauthenticated bytes; signal decryption failure so caller can fall back safely.
+                        stream.yield(.decryptionFailed(id))
                     }
                 }
             }
-            operation.modifyRecordsResultBlock = { result in
-                let decision: (shouldResume: Bool, result: Result<Void, any Error>) = stateLock.withLock { state in
-                    guard !state.resumed else { return (false, .success(())) }
-                    state.resumed = true
-                    if let recordError = state.recordError {
-                        return (true, .failure(recordError))
-                    }
-                    return (true, result)
+            operation.fetchRecordsResultBlock = { result in
+                if thumbnails, case .failure(let error) = result, Self.rejectsPreviewField(error) {
+                    for id in ids { stream.yield(.legacyMissingThumbnail(id)) }
                 }
-                guard decision.shouldResume else { return }
-                if case .success = decision.result {
-                    onProgress(1.0)
-                }
-                continuation.resume(with: decision.result)
+                stream.finish()
+            }
+            stream.onTermination = { reason in
+                if case .cancelled = reason { operation.cancel() }
             }
             db.add(operation)
         }
-    }
-
-    func fetchEncryptedAsset(
-        kind: PairAssetKind, assetID: UUID, config: PairConfiguration, context: PairSpaceContext
-    ) async throws -> Data? {
-        let id = try assetRecordID(kind, assetID, config: config, context: context)
-        guard let record = try await Self.record(in: database(for: context.scope), withID: id) else { return nil }
-        guard let asset = record["asset"] as? CKAsset, let fileURL = asset.fileURL else {
-            throw CloudKitPairSpaceError.missingAsset
-        }
-        let encrypted = try Data(contentsOf: fileURL)
-        return try PairSpaceCrypto.decryptAssetData(encrypted, kind: kind, assetID: assetID, using: config)
     }
 
     func deleteEncryptedAsset(
@@ -618,6 +843,7 @@ actor CloudKitPairSpace {
     func purgePairSpace(config: PairConfiguration) async -> Bool {
         cache = cache.filter { $0.key.pairID != config.pairID }
         cacheGeneration += 1
+        await Self.clearZoneChangeTokens(for: config)
         do {
             guard try await container.accountStatus() == .available else { return false }
             let zoneName = PairSpaceCrypto.zoneName(for: config)

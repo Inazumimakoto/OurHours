@@ -229,6 +229,11 @@ public enum EncounterCalendarAggregator {
             manualEntries: manualEntries
         )
 
+        coalesceShortGapAutomaticAndLocation(
+            automaticEntries: &automaticEntries,
+            locationEntries: &locationEntries
+        )
+
         return (automaticEntries.map(\.encounter) + locationEntries.map(\.encounter) + manualEntries.map(\.encounter)).sorted {
             if $0.startedAt == $1.startedAt { return $0.id.uuidString < $1.id.uuidString }
             return $0.startedAt < $1.startedAt
@@ -804,6 +809,137 @@ public enum EncounterCalendarAggregator {
         return false
     }
 
+    private static func isUneditedCompletedAutoOrLocation(_ encounter: ResolvedEncounter) -> Bool {
+        guard encounter.status == .completed, encounter.endedAt != nil else { return false }
+        switch encounter.source {
+        case .auto, .peerAuto, .peerCompleted, .locationMatched:
+            return true
+        case .autoEdited, .manual:
+            return false
+        }
+    }
+
+    private static func isBLESource(_ source: EncounterSource) -> Bool {
+        switch source {
+        case .auto, .peerAuto, .peerCompleted:
+            return true
+        case .autoEdited, .locationMatched, .manual:
+            return false
+        }
+    }
+
+    private static func coalesceShortGapAutomaticAndLocation(
+        automaticEntries: inout [PairedEncounter],
+        locationEntries: inout [PairedEncounter]
+    ) {
+        var preservedAutomatic: [PairedEncounter] = []
+        var preservedLocation: [PairedEncounter] = []
+        var completedByPair: [UUID: [ResolvedEncounter]] = [:]
+
+        for entry in automaticEntries {
+            if isUneditedCompletedAutoOrLocation(entry.encounter) {
+                completedByPair[entry.pairID, default: []].append(entry.encounter)
+            } else {
+                preservedAutomatic.append(entry)
+            }
+        }
+        for entry in locationEntries {
+            if isUneditedCompletedAutoOrLocation(entry.encounter) {
+                completedByPair[entry.pairID, default: []].append(entry.encounter)
+            } else {
+                preservedLocation.append(entry)
+            }
+        }
+
+        let sortedPairIDs = completedByPair.keys.sorted { $0.uuidString < $1.uuidString }
+        var mergedAutomatic: [PairedEncounter] = []
+        var mergedLocation: [PairedEncounter] = []
+
+        for pairID in sortedPairIDs {
+            let candidates = (completedByPair[pairID] ?? []).sorted {
+                if $0.startedAt == $1.startedAt {
+                    let e0 = $0.endedAt ?? $0.startedAt
+                    let e1 = $1.endedAt ?? $1.startedAt
+                    if e0 == e1 { return $0.id.uuidString < $1.id.uuidString }
+                    return e0 < e1
+                }
+                return $0.startedAt < $1.startedAt
+            }
+
+            var groups: [(items: [ResolvedEncounter], minStart: Date, maxEnd: Date)] = []
+            for next in candidates {
+                guard let nextEnd = next.endedAt else { continue }
+                if let lastIdx = groups.indices.last,
+                   next.startedAt.timeIntervalSince(groups[lastIdx].maxEnd) <= bleShortGapMergeSeconds {
+                    groups[lastIdx].items.append(next)
+                    groups[lastIdx].minStart = min(groups[lastIdx].minStart, next.startedAt)
+                    groups[lastIdx].maxEnd = max(groups[lastIdx].maxEnd, nextEnd)
+                } else {
+                    groups.append((items: [next], minStart: next.startedAt, maxEnd: nextEnd))
+                }
+            }
+
+            for group in groups {
+                guard group.items.count > 1 else {
+                    let single = group.items[0]
+                    if case .locationMatched = single.source {
+                        mergedLocation.append((single, pairID))
+                    } else {
+                        mergedAutomatic.append((single, pairID))
+                    }
+                    continue
+                }
+
+                let linkedIDs = Array(Set(group.items.flatMap(\.linkedSessionIDs)))
+                    .sorted { $0.uuidString < $1.uuidString }
+                let bleIDs = group.items
+                    .filter { isBLESource($0.source) }
+                    .map(\.id)
+                    .sorted { $0.uuidString < $1.uuidString }
+                let primaryID = bleIDs.first ?? linkedIDs.first ?? group.items[0].id
+
+                let hasLocalAuto = group.items.contains { isLocalAutoSource($0.source) }
+                let hasPeerCompleted = group.items.contains {
+                    if case .peerCompleted = $0.source { return true }
+                    return false
+                }
+                let hasPeerAuto = group.items.contains {
+                    if case .peerAuto = $0.source { return true }
+                    return false
+                }
+
+                let mergedSource: EncounterSource
+                if hasLocalAuto {
+                    mergedSource = .auto(sessionID: primaryID)
+                } else if hasPeerCompleted {
+                    mergedSource = .peerCompleted(sessionID: primaryID)
+                } else if hasPeerAuto {
+                    mergedSource = .peerAuto(sessionID: primaryID)
+                } else {
+                    mergedSource = .locationMatched(sessionID: primaryID)
+                }
+
+                let mergedEncounter = ResolvedEncounter(
+                    id: primaryID,
+                    source: mergedSource,
+                    linkedSessionIDs: linkedIDs.isEmpty ? [primaryID] : linkedIDs,
+                    startedAt: group.minStart,
+                    endedAt: group.maxEnd,
+                    status: .completed,
+                    connectionPath: group.items.compactMap(\.connectionPath).first
+                )
+                if case .locationMatched = mergedSource {
+                    mergedLocation.append((mergedEncounter, pairID))
+                } else {
+                    mergedAutomatic.append((mergedEncounter, pairID))
+                }
+            }
+        }
+
+        automaticEntries = preservedAutomatic + mergedAutomatic
+        locationEntries = preservedLocation + mergedLocation
+    }
+
     private static func absorbCoveredUnknownEnd(
         automaticEntries: inout [PairedEncounter],
         locationEntries: inout [PairedEncounter],
@@ -975,7 +1111,7 @@ public enum EncounterCalendarAggregator {
         automaticEntries = keptAutomatic
     }
 
-    private static func makeSlice(
+    static func makeSlice(
         _ encounter: ResolvedEncounter,
         day: DateInterval,
         calendar: Calendar,
@@ -1023,7 +1159,7 @@ public enum EncounterCalendarAggregator {
         mergedDateIntervals(intervals).reduce(0) { $0 + $1.duration }
     }
 
-    private static func mergedDateIntervals(_ intervals: [DateInterval]) -> [DateInterval] {
+    static func mergedDateIntervals(_ intervals: [DateInterval]) -> [DateInterval] {
         let ordered = intervals.filter { $0.end > $0.start }.sorted {
             if $0.start == $1.start { return $0.end < $1.end }
             return $0.start < $1.start

@@ -22,31 +22,31 @@ struct LogsView: View {
         let state = model.snapshot
         List {
             Section {
-                statusRow("アプリ", value: appVersionText)
-                statusRow("Bundle ID", value: Bundle.main.bundleIdentifier ?? "不明")
+                statusRow(OHText("アプリ", "App"), value: appVersionText)
+                statusRow("Bundle ID", value: Bundle.main.bundleIdentifier ?? OHText("不明", "未知"))
                 if let pair = state.pairConfiguration {
                     statusRow(
-                        "ペア状態",
-                        value: "ペア済み（\(pair.localRole.shortCode)・世代 \(pair.keyEpoch)・ID \(String(pair.pairID.uuidString.prefix(8)))）"
+                        OHText("ペア状態", "配對狀態"),
+                        value: OHText("ペア済み（\(pair.localRole.shortCode)・世代 \(pair.keyEpoch)・ID \(String(pair.pairID.uuidString.prefix(8)))）", "已配對（\(pair.localRole.shortCode) · 第 \(pair.keyEpoch) 代 · ID \(String(pair.pairID.uuidString.prefix(8)))）")
                     )
                 } else {
-                    statusRow("ペア状態", value: "未設定")
+                    statusRow(OHText("ペア状態", "配對狀態"), value: OHText("未設定", "尚未設定"))
                 }
                 statusRow("Bluetooth", value: "C:\(state.centralState) / P:\(state.peripheralState)")
                 statusRow(
-                    "探索 / 広告",
-                    value: "\(state.isScanning ? "探索中" : "停止") / \(state.isAdvertising ? "広告中" : "停止")（リンク \(state.activeLinkCount)）"
+                    OHText("探索 / 広告", "掃描 / 廣播"),
+                    value: OHText("\(state.isScanning ? "探索中" : "停止") / \(state.isAdvertising ? "広告中" : "停止")（リンク \(state.activeLinkCount)）", "\(state.isScanning ? "掃描中" : "已停止") / \(state.isAdvertising ? "廣播中" : "已停止")（連線數 \(state.activeLinkCount)）")
                 )
-                statusRow("最終認証", value: state.lastAuthDate?.formatted(date: .numeric, time: .shortened) ?? "未認証")
+                statusRow(OHText("最終認証", "上次驗證"), value: state.lastAuthDate?.formatted(date: .numeric, time: .shortened) ?? OHText("未認証", "尚未驗證"))
                 if let error = state.lastErrorMessage {
-                    statusRow("直近エラー", value: error)
+                    statusRow(OHText("直近エラー", "最近的錯誤"), value: error)
                 }
-                statusRow("CloudKit 保存先", value: model.pairSpaceStatusText.replacingOccurrences(of: "\n", with: " / "))
-                statusRow("履歴同期", value: model.historySyncStatusText)
-                statusRow("位置補完", value: "\(model.locationMonitor.statusDescription) / 一致 \(model.locationMatchedSessions.count)件")
-                statusRow("位置同期", value: model.locationSyncStatusText)
+                statusRow(OHText("CloudKit 保存先", "CloudKit 儲存位置"), value: model.pairSpaceStatusText.replacingOccurrences(of: "\n", with: " / "))
+                statusRow(OHText("履歴同期", "歷史紀錄同步"), value: model.historySyncStatusText)
+                statusRow(OHText("位置補完", "位置輔助記錄"), value: OHText("\(model.locationMonitor.statusDescription) / 一致 \(model.locationMatchedSessions.count)件", "\(model.locationMonitor.statusDescription) / 符合 \(model.locationMatchedSessions.count) 筆"))
+                statusRow(OHText("位置同期", "位置同步"), value: model.locationSyncStatusText)
             } header: {
-                Text("現在の状態").font(FoamFont.bold(13, relativeTo: .footnote))
+                Text(OHText("現在の状態", "目前狀態")).font(FoamFont.bold(13, relativeTo: .footnote))
             }
 
             Section {
@@ -56,22 +56,22 @@ struct LogsView: View {
                 } label: {
                     HStack {
                         Label(
-                            didCopySummary ? "診断サマリーをコピーしました" : "診断サマリーをコピー",
+                            didCopySummary ? OHText("診断サマリーをコピーしました", "已複製診斷摘要") : OHText("診断サマリーをコピー", "複製診斷摘要"),
                             systemImage: didCopySummary ? "checkmark.circle.fill" : "doc.on.doc"
                         )
                         Spacer()
                     }
                 }
-                exportLink("すべてのログ（JSON）", format: .json)
-                exportLink("記録区間（CSV）", format: .sessions)
-                exportLink("イベント（CSV）", format: .events)
+                exportLink(OHText("すべてのログ（JSON）", "所有記錄檔（JSON）"), format: .json)
+                exportLink(OHText("記録区間（CSV）", "記錄時段（CSV）"), format: .sessions)
+                exportLink(OHText("イベント（CSV）", "事件（CSV）"), format: .events)
             } header: {
-                Text("全件を書き出す").font(FoamFont.bold(13, relativeTo: .footnote))
+                Text(OHText("全件を書き出す", "全部匯出")).font(FoamFont.bold(13, relativeTo: .footnote))
             }
 
             Section {
-                Picker("カテゴリ", selection: $category) {
-                    Text("すべて").tag(nil as EventCategory?)
+                Picker(OHText("カテゴリ", "類別"), selection: $category) {
+                    Text(OHText("すべて", "全部")).tag(nil as EventCategory?)
                     ForEach(EventCategory.allCases, id: \.self) { Text($0.rawValue).tag(Optional($0)) }
                 }
                 let events = state.recentEvents.filter {
@@ -80,7 +80,7 @@ struct LogsView: View {
                             || $0.message.localizedCaseInsensitiveContains(query))
                 }.sorted { $0.timestamp > $1.timestamp }
                 if events.isEmpty {
-                    Text("該当するイベントはありません").foregroundStyle(.secondary)
+                    Text(OHText("該当するイベントはありません", "沒有符合條件的事件")).foregroundStyle(.secondary)
                 }
                 ForEach(events) { event in
                     VStack(alignment: .leading, spacing: 4) {
@@ -92,18 +92,18 @@ struct LogsView: View {
                     }
                 }
             } header: {
-                Text("診断イベント").font(FoamFont.bold(13, relativeTo: .footnote))
+                Text(OHText("診断イベント", "診斷事件")).font(FoamFont.bold(13, relativeTo: .footnote))
             }
         }
         .font(FoamFont.medium(16))
-        .searchable(text: $query, prompt: "種類・メッセージで検索")
-        .navigationTitle("診断ログ")
+        .searchable(text: $query, prompt: OHText("種類・メッセージで検索", "搜尋類型或訊息"))
+        .navigationTitle(OHText("診断ログ", "診斷記錄"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.visible, for: .navigationBar)
         .toolbar {
             if showsCloseButton {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button("閉じる") {
+                    Button(OHText("閉じる", "關閉")) {
                         dismiss()
                     }
                 }

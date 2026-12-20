@@ -722,7 +722,7 @@ struct CalendarAggregatorTests {
         #expect(crossPairResolved.contains { $0.id == locPairA.id })
         #expect(crossPairResolved.contains { $0.id == otherPairBLE.id })
 
-        // 20h location vs 19h15m BLE -> 96.25% covered, but 45m (2,700s > 300s) uncovered must not be suppressed.
+        // 20h location vs 19h15m BLE -> 96.25% covered, 45m (2,700s > 300s) uncovered stays kept and coalesces with BLE into 20h.
         let loc20h = LocationMatchedSession(
             id: UUID(),
             pairID: pairID,
@@ -736,8 +736,113 @@ struct CalendarAggregatorTests {
             locationSessions: [loc20h],
             journal: JournalSnapshot()
         )
-        #expect(longUncoveredResolved.contains {
-            $0.id == loc20h.id && $0.endedAt == base.addingTimeInterval(72_000)
-        })
+        #expect(longUncoveredResolved.count == 1)
+        #expect(longUncoveredResolved.first?.id == ble19h15m.id)
+        #expect(longUncoveredResolved.first?.startedAt == base)
+        #expect(longUncoveredResolved.first?.endedAt == base.addingTimeInterval(72_000))
+        #expect(Set(longUncoveredResolved.first?.linkedSessionIDs ?? []) == Set([ble19h15m.id, loc20h.id]))
+    }
+
+    @Test func coalescesShortGapBLEAndLocationEncountersWhilePreservingEditedAndPairs() throws {
+        let base = try date("2026-11-02T09:00:00+09:00")
+        let smallerLocID = try #require(UUID(uuidString: "00000000-0000-0000-0000-000000000001"))
+        let largerBleID = try #require(UUID(uuidString: "FFFFFFFF-FFFF-FFFF-FFFF-FFFFFFFFFFFF"))
+
+        // 1. Local BLE + LocationMatched within 600s coalesce and prefer BLE ID even when Location UUID sorts first.
+        let ble1 = EncounterSession(
+            id: largerBleID, pairID: pairID, startedAt: base, endedAt: base.addingTimeInterval(1_800),
+            status: .completed, connectionPath: .scanDiscovery, startRole: .central
+        )
+        let loc1 = LocationMatchedSession(
+            id: smallerLocID, pairID: pairID,
+            startedAt: base.addingTimeInterval(2_400), endedAt: base.addingTimeInterval(4_200),
+            averageDistanceMeters: 15
+        )
+        let resolvedBleFirst = EncounterCalendarAggregator.resolveEncounters(
+            autoSessions: [ble1],
+            locationSessions: [loc1],
+            journal: JournalSnapshot()
+        )
+        #expect(resolvedBleFirst.count == 1)
+        #expect(resolvedBleFirst[0].id == largerBleID)
+        #expect(resolvedBleFirst[0].source == .auto(sessionID: largerBleID))
+        #expect(resolvedBleFirst[0].startedAt == base)
+        #expect(resolvedBleFirst[0].endedAt == base.addingTimeInterval(4_200))
+        #expect(Set(resolvedBleFirst[0].linkedSessionIDs) == Set([largerBleID, smallerLocID]))
+
+        // 2. LocationMatched followed by unedited Peer BLE within 600s coalesces with peerAuto primary ID.
+        let loc2 = LocationMatchedSession(
+            id: UUID(), pairID: pairID, startedAt: base, endedAt: base.addingTimeInterval(1_200),
+            averageDistanceMeters: 12
+        )
+        let peerBle2 = SyncedPeerSession(
+            id: UUID(), pairID: pairID,
+            startedAt: base.addingTimeInterval(1_700), endedAt: base.addingTimeInterval(3_600),
+            status: .completed, connectionPath: .autoReconnect
+        )
+        let resolvedPeer = EncounterCalendarAggregator.resolveEncounters(
+            autoSessions: [],
+            peerSessions: [peerBle2],
+            locationSessions: [loc2],
+            journal: JournalSnapshot()
+        )
+        #expect(resolvedPeer.count == 1)
+        #expect(resolvedPeer[0].id == peerBle2.id)
+        #expect(resolvedPeer[0].source == .peerAuto(sessionID: peerBle2.id))
+        #expect(Set(resolvedPeer[0].linkedSessionIDs) == Set([loc2.id, peerBle2.id]))
+
+        // 3. Gap of 601s (> 600s) stays separate.
+        let locFar = LocationMatchedSession(
+            id: UUID(), pairID: pairID,
+            startedAt: base.addingTimeInterval(2_401), endedAt: base.addingTimeInterval(4_000),
+            averageDistanceMeters: 10
+        )
+        let resolvedSeparate = EncounterCalendarAggregator.resolveEncounters(
+            autoSessions: [ble1],
+            locationSessions: [locFar],
+            journal: JournalSnapshot()
+        )
+        #expect(resolvedSeparate.count == 2)
+
+        // 4. Edited encounters (.autoEdited) do not auto-coalesce across <= 600s gap.
+        let bleUnedited = session(base.addingTimeInterval(2_000), base.addingTimeInterval(3_000))
+        let journalWithEdit = JournalSnapshot(sessionOverrides: [
+            loc1.id: SessionOverride(
+                sessionID: loc1.id,
+                action: .edited(startedAt: base, endedAt: base.addingTimeInterval(1_800)),
+                updatedAt: base
+            )
+        ])
+        let resolvedEdited = EncounterCalendarAggregator.resolveEncounters(
+            autoSessions: [bleUnedited],
+            locationSessions: [loc1],
+            journal: journalWithEdit
+        )
+        #expect(resolvedEdited.count == 2)
+
+        // 5. Different pairIDs do not coalesce.
+        let otherPairLoc = LocationMatchedSession(
+            id: UUID(), pairID: UUID(),
+            startedAt: base.addingTimeInterval(1_900), endedAt: base.addingTimeInterval(3_600),
+            averageDistanceMeters: 8
+        )
+        let resolvedCrossPair = EncounterCalendarAggregator.resolveEncounters(
+            autoSessions: [ble1],
+            locationSessions: [otherPairLoc],
+            journal: JournalSnapshot()
+        )
+        #expect(resolvedCrossPair.count == 2)
+
+        // 6. Active encounter after LocationMatched stays separate in resolveEncounters (coalesced only for display).
+        let activeAfterLoc = EncounterSession(
+            id: UUID(), pairID: pairID, startedAt: base.addingTimeInterval(4_400), endedAt: nil,
+            status: .active, connectionPath: .scanDiscovery, startRole: .central
+        )
+        let resolvedWithActive = EncounterCalendarAggregator.resolveEncounters(
+            autoSessions: [activeAfterLoc],
+            locationSessions: [loc1],
+            journal: JournalSnapshot()
+        )
+        #expect(resolvedWithActive.count == 2)
     }
 }

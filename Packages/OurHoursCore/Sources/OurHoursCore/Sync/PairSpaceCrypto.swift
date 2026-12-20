@@ -120,12 +120,28 @@ public enum PairSpaceCrypto {
         return try open(ciphertext, using: key(for: config, purpose: assetPurpose), aad: assetAAD(kind, assetID))
     }
 
+    public static func encryptThumbnailData(
+        _ plaintext: Data, kind: PairAssetKind, assetID: UUID, using config: PairConfiguration
+    ) throws -> Data {
+        guard config.isValid else { throw PairSpaceCryptoError.invalidConfiguration }
+        return try seal(plaintext, using: key(for: config, purpose: "OurHoursPairThumbnailV1"), aad: Data("thumbnail:".utf8) + assetAAD(kind, assetID))
+    }
+
+    public static func decryptThumbnailData(
+        _ ciphertext: Data, kind: PairAssetKind, assetID: UUID, using config: PairConfiguration
+    ) throws -> Data {
+        guard config.isValid else { throw PairSpaceCryptoError.invalidConfiguration }
+        return try open(ciphertext, using: key(for: config, purpose: "OurHoursPairThumbnailV1"), aad: Data("thumbnail:".utf8) + assetAAD(kind, assetID))
+    }
+
     private static func assetAAD(_ kind: PairAssetKind, _ assetID: UUID) -> Data {
         Data("\(kind.rawValue):\(assetID.uuidString)".utf8)
     }
 
     private static func seal(_ plaintext: Data, using key: SymmetricKey, aad: Data = Data()) throws -> Data {
-        let framed = Data([formatVersion]) + plaintext
+        var framed = Data(capacity: plaintext.count + 1)
+        framed.append(formatVersion)
+        framed.append(plaintext)
         guard let sealed = try? AES.GCM.seal(framed, using: key, authenticating: aad), let combined = sealed.combined else {
             throw PairSpaceCryptoError.encryptionFailed
         }

@@ -9,21 +9,24 @@ let package = Package(
         .macOS(.v26)
     ],
     products: [
+        .library(name: "OurHoursWidgetShared", targets: ["OurHoursWidgetShared"]),
         .library(
             name: "OurHoursCore",
             targets: ["OurHoursCore"]
         )
     ],
     targets: [
+        .target(name: "OurHoursWidgetShared"),
         .target(
             name: "OurHoursCore",
+            dependencies: ["OurHoursWidgetShared"],
             swiftSettings: [
                 .swiftLanguageMode(.v6)
             ]
         ),
         .testTarget(
             name: "OurHoursCoreTests",
-            dependencies: ["OurHoursCore"],
+            dependencies: ["OurHoursCore", "OurHoursWidgetShared"],
             swiftSettings: [
                 .swiftLanguageMode(.v6)
             ]

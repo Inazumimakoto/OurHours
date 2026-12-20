@@ -105,12 +105,53 @@ struct BubbleCustomizationTests {
         )
         let expectedTimeAndDayIDs = Set(
             BubbleUnlockCatalog.allItems
-                .filter { !$0.requirement.isSecret && !$0.requirement.isEvent }
+                .filter { !$0.requirement.isSecret && !$0.requirement.isEvent && !$0.requirement.isMission && !$0.requirement.isPlus }
                 .map(\.id)
         )
         #expect(fullYearNoSecretOrEvents.unlockedItemIDs == expectedTimeAndDayIDs)
+        #expect(!fullYearNoSecretOrEvents.unlockedItemIDs.contains("color.roseQuartz"))
+        #expect(!fullYearNoSecretOrEvents.unlockedItemIDs.contains("headwear.angelHalo"))
+        #expect(!fullYearNoSecretOrEvents.unlockedItemIDs.contains("outfit.angelWings"))
+        #expect(!fullYearNoSecretOrEvents.unlockedItemIDs.contains("eyewear.crystalMonocle"))
+        #expect(!fullYearNoSecretOrEvents.unlockedItemIDs.contains("makeup.diamondDust"))
+
+        let withPlusOnly = BubbleUnlockProgress(
+            cumulativeSeconds: 0,
+            effectiveDays: 0,
+            hasDiscoveredSecretPop: false,
+            hasPlus: true
+        )
+        #expect(withPlusOnly.unlockedItemIDs.contains("color.roseQuartz"))
+        #expect(withPlusOnly.unlockedItemIDs.contains("color.midnightGalaxy"))
+        #expect(withPlusOnly.unlockedItemIDs.contains("color.pearlIridescent"))
+        #expect(withPlusOnly.unlockedItemIDs.contains("headwear.angelHalo"))
+        #expect(withPlusOnly.unlockedItemIDs.contains("headwear.royalCrownGem"))
+        #expect(withPlusOnly.unlockedItemIDs.contains("outfit.angelWings"))
+        #expect(withPlusOnly.unlockedItemIDs.contains("outfit.velvetCape"))
+        #expect(withPlusOnly.unlockedItemIDs.contains("eyewear.crystalMonocle"))
+        #expect(withPlusOnly.unlockedItemIDs.contains("makeup.diamondDust"))
         #expect(!fullYearNoSecretOrEvents.unlockedItemIDs.contains("expression.poppedSurprise"))
         #expect(!fullYearNoSecretOrEvents.unlockedItemIDs.contains("headwear.santaHat"))
+        #expect(!fullYearNoSecretOrEvents.unlockedItemIDs.contains("headwear.nightCap"))
+        #expect(!fullYearNoSecretOrEvents.unlockedItemIDs.contains("outfit.cameraStrap"))
+        #expect(!fullYearNoSecretOrEvents.unlockedItemIDs.contains("eyewear.pilotGoggles"))
+        #expect(!fullYearNoSecretOrEvents.unlockedItemIDs.contains("color.passportBlue"))
+        #expect(!fullYearNoSecretOrEvents.unlockedItemIDs.contains("color.dreamyAurora"))
+
+        let withMissions = BubbleUnlockProgress(
+            cumulativeSeconds: 0,
+            effectiveDays: 0,
+            hasDiscoveredSecretPop: false,
+            completedMissionIDs: ["time.overnight1", "travel.world2", "travel.pref10", "memories.photo30", "wishes.done10"],
+            missionFractions: ["travel.pref3": 0.66]
+        )
+        #expect(withMissions.unlockedItemIDs.contains("headwear.nightCap"))
+        #expect(withMissions.unlockedItemIDs.contains("color.passportBlue"))
+        #expect(withMissions.unlockedItemIDs.contains("eyewear.pilotGoggles"))
+        #expect(withMissions.unlockedItemIDs.contains("outfit.cameraStrap"))
+        #expect(withMissions.unlockedItemIDs.contains("color.dreamyAurora"))
+        #expect(!withMissions.unlockedItemIDs.contains("headwear.explorerHat"))
+        #expect(withMissions.progressFraction(for: .mission("travel.pref3")) == 0.66)
 
         let withSecret = BubbleUnlockProgress(
             cumulativeSeconds: 0,

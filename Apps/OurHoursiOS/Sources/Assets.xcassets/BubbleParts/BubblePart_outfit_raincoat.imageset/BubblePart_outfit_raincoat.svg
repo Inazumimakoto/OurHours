@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="184.32" height="184.32" viewBox="0 0 184.32 184.32">
+  <defs>
+    <linearGradient id="rcYel" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFEA7A"/>
+      <stop offset="55%" stop-color="#FFD43B"/>
+      <stop offset="100%" stop-color="#F2B118"/>
+    </linearGradient>
+    <linearGradient id="rcCollar" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFF4B0"/>
+      <stop offset="100%" stop-color="#FFD94D"/>
+    </linearGradient>
+  </defs>
+  <g transform="translate(28.16, 28.16)">
+    <path d="M 24 100 C 16 106, 16 117, 25 119 C 31 121, 35 116, 36 110 Z" fill="url(#rcYel)" stroke="#A8740B" stroke-width="2.0" stroke-linejoin="round"/>
+    <path d="M 104 100 C 112 106, 112 117, 103 119 C 97 121, 93 116, 92 110 Z" fill="url(#rcYel)" stroke="#A8740B" stroke-width="2.0" stroke-linejoin="round"/>
+    <path d="M 24 98 C 38 109, 90 109, 104 98 C 107 111, 102 125, 93 129 C 76 135, 52 135, 35 129 C 26 125, 21 111, 24 98 Z" fill="url(#rcYel)" stroke="#A8740B" stroke-width="2.0" stroke-linejoin="round"/>
+    <line x1="64" y1="111" x2="64" y2="133" stroke="#BD8310" stroke-width="1.8" stroke-linecap="round"/>
+    <path d="M 25 97 C 33 108, 46 115, 58 113 L 64 109 L 70 113 C 82 115, 95 108, 103 97 C 89 107, 39 107, 25 97 Z" fill="url(#rcCollar)" stroke="#A8740B" stroke-width="1.9" stroke-linejoin="round"/>
+    <rect x="75" y="117" width="13" height="9" rx="3.5" fill="#FFE873" stroke="#BD8310" stroke-width="1.4"/>
+    <circle cx="64" cy="117.5" r="3.0" fill="#FFFFFF" stroke="#A8740B" stroke-width="1.5"/>
+    <circle cx="64" cy="126.5" r="3.0" fill="#FFFFFF" stroke="#A8740B" stroke-width="1.5"/>
+    <path d="M 35 117 Q 39 115 44 117" fill="none" stroke="#FFFFFF" stroke-opacity="0.72" stroke-width="2.0" stroke-linecap="round"/>
+  </g>
+</svg>

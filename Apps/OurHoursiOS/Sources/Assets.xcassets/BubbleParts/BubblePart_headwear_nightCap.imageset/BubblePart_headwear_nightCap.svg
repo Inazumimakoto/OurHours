@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="184.32" height="184.32" viewBox="0 0 184.32 184.32">
+  <defs>
+    <linearGradient id="ncBlue" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#5B78C7"/>
+      <stop offset="60%" stop-color="#3B54A3"/>
+      <stop offset="100%" stop-color="#273A7A"/>
+    </linearGradient>
+    <linearGradient id="ncFur" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="100%" stop-color="#E8EEFA"/>
+    </linearGradient>
+  </defs>
+  <g transform="translate(28.16, 28.16)">
+    <path d="M 38 16 C 43 -6, 68 -16, 86 -7 C 96 -2, 102 6, 100 13 C 94 11, 90 6, 84 6 C 86 11, 88 15, 89 17 Q 64 21 38 16 Z" fill="url(#ncBlue)" stroke="#1E2D63" stroke-width="2.0" stroke-linejoin="round"/>
+    <polygon points="62.00,-3.40 63.18,-0.62 66.18,-0.36 63.90,1.62 64.59,4.56 62.00,3.00 59.41,4.56 60.10,1.62 57.82,-0.36 60.82,-0.62" fill="#FFF08A"/>
+    <circle cx="76" cy="-1" r="1.8" fill="#FFF5B8"/>
+    <path d="M 36 14 C 38 9, 47 9, 53 11 C 59 8, 69 8, 75 11 C 81 9, 90 9, 91 15 C 92 20, 84 22, 76 20 C 68 23, 59 23, 51 20 C 43 22, 35 19, 36 14 Z" fill="url(#ncFur)" stroke="#6F80A6" stroke-width="1.8" stroke-linejoin="round"/>
+    <circle cx="102" cy="14" r="6.2" fill="url(#ncFur)" stroke="#6F80A6" stroke-width="1.8"/>
+  </g>
+</svg>

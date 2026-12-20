@@ -125,7 +125,8 @@ public final class LocationTimelineStore: Sendable {
         role: PeerRole,
         now: Date = Date()
     ) throws -> LocationTimelineSnapshot {
-        try modify { snapshot in
+        try Self.lock.withLock { _ in
+            var snapshot = try read()
             let dayKey = LocationDayKey.utcDayKey(for: point.timestamp)
             var bucket = snapshot.localBuckets[dayKey] ?? DayLocationBucket(dayKeyUTC: dayKey, role: role, updatedAt: now)
 
@@ -136,13 +137,8 @@ public final class LocationTimelineStore: Sendable {
                     lat2: point.latitude, lon2: point.longitude
                 )
                 if dt < 180 && dist <= 20 {
-                    if point.horizontalAccuracy < last.horizontalAccuracy {
-                        bucket.points[bucket.points.count - 1] = point
-                    }
-                    bucket.updatedAt = now
-                    snapshot.localBuckets[dayKey] = bucket
-                    Self.pruneOldBuckets(&snapshot, now: now)
-                    return
+                    guard point.horizontalAccuracy < last.horizontalAccuracy else { return snapshot }
+                    bucket.points.removeLast()
                 }
             }
 
@@ -150,6 +146,8 @@ public final class LocationTimelineStore: Sendable {
             bucket.updatedAt = now
             snapshot.localBuckets[dayKey] = bucket
             Self.pruneOldBuckets(&snapshot, now: now)
+            try write(snapshot)
+            return snapshot
         }
     }
 
